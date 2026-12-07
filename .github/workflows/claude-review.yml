@@ -220,7 +220,7 @@ jobs:
         # pattern below is whitespace-free, so the split is a no-op and the bug cannot
         # bite regardless of which version Dependabot lands on. This pin is therefore
         # free to float forward.
-        uses: anthropics/claude-code-action@4411a9e9b0283becf4b924f7bce360fd7756c78c  # v1
+        uses: anthropics/claude-code-action@8691f69327002595490e21392d8cf8d0308763df  # v1
         if: steps.check-author.outputs.skip != 'true'
         with:
           # Anthropic model auth (OAuth via Craig's Max subscription) — same auth
