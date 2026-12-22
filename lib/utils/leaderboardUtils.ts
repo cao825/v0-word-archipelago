@@ -5,6 +5,7 @@ import {
   LEADERBOARD_SUBMISSION_COOLDOWN_MS,
   LEADERBOARD_REQUEST_TIMEOUT_MS,
 } from "../constants"
+import { currentPuzzleStart } from "./puzzleClock"
 
 export interface LeaderboardEntry {
   playerInitials: string
@@ -211,14 +212,10 @@ export async function loadLeaderboard(timeframe: LeaderboardTimeframe): Promise<
 export function getHourlyLeaderboard(): LeaderboardEntry[] {
   try {
     const entries = getLocalLeaderboardEntries()
-    const now = new Date()
-
-    const currentHourStart = new Date(now)
-    currentHourStart.setMinutes(0, 0, 0)
-    const currentHourStartTime = currentHourStart.getTime()
+    const puzzleStart = currentPuzzleStart()
 
     const hourlyEntries = entries
-      .filter((entry) => entry.timestamp >= currentHourStartTime)
+      .filter((entry) => entry.timestamp >= puzzleStart)
       .sort((a, b) => b.score - a.score)
       .slice(0, LEADERBOARD_DISPLAY_LIMIT)
 

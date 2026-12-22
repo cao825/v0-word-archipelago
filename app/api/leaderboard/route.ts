@@ -3,6 +3,7 @@ import { Ratelimit } from "@upstash/ratelimit"
 import { redis, LEADERBOARD_KEY, LEADERBOARD_DATA_KEY, type LeaderboardRecord } from "@/lib/redis/client"
 import type { LeaderboardEntry } from "@/lib/utils/leaderboardUtils"
 import { validateLeaderboardSubmission } from "@/lib/services/leaderboardValidation"
+import { currentPuzzleStart } from "@/lib/utils/puzzleClock"
 import { LEADERBOARD_RATE_LIMIT, LEADERBOARD_RATE_WINDOW_SECONDS } from "@/lib/constants"
 
 // Redis-backed sliding-window rate limit (R2). MUST be Redis-backed: this runs on Vercel
@@ -79,9 +80,7 @@ export async function GET(request: Request) {
 
         // Apply timeframe filters
         if (timeframe === "hourly") {
-          const hourStart = new Date()
-          hourStart.setMinutes(0, 0, 0)
-          if (entry.timestamp >= hourStart.getTime()) {
+          if (entry.timestamp >= currentPuzzleStart()) {
             entries.push(entry)
           }
         } else if (timeframe === "daily") {

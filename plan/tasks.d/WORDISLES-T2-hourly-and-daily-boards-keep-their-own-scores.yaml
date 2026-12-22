@@ -1,0 +1,38 @@
+- id: WORDISLES-T2
+  title: "leaderboard: the hourly and daily boards rank every score from their own period"
+  repo: v0-word-archipelago
+  type: implement
+  status: queued
+  attempts: 0
+  origin: operator
+  verify: auto
+  risk: high # one change across the files that must agree (Rule 19)
+  priority: 1
+  files:
+    - app/api/leaderboard/route.ts
+    - lib/redis/client.ts
+    - __tests__/leaderboardTimeframes.test.ts
+  design: |
+    GET /api/leaderboard reads the all-time top 100 and then filters it by time. A score from this hour that is not in
+    the all-time top 100 never shows on the hourly or daily board.
+    1. lib/redis/client.ts adds hourBucketKey(ms), which returns `leaderboard:hour:<whole hours since the epoch>`, and a
+       bucket lifetime of 26 hours.
+    2. POST also adds the entry to the bucket of the time the server received it, and sets that lifetime on the bucket.
+       The client's own timestamp never picks the bucket.
+    3. GET hourly reads the current bucket. GET daily reads the union of the last 24 buckets. GET all is unchanged.
+    4. Every GET still sends at least one command to Redis: the hourly live check relies on it to keep the database alive.
+    Do not change validation, the rate limit, or the response shape.
+    INVARIANT all-time-unchanged: the all-time board still reads the `leaderboard` key.
+  acceptance:
+    - claim: "A score outside the all-time top 100 shows on the hourly board."
+      proof: "unit test: WORDISLES-T2 a score outside the all-time top 100 shows on the hourly board"
+    - claim: "The daily board joins the last 24 hourly buckets."
+      proof: "unit test: WORDISLES-T2 the daily board joins the last 24 hourly buckets"
+    - claim: "Each bucket expires, so old hours do not fill the free database."
+      proof: "unit test: WORDISLES-T2 each hourly bucket gets a lifetime"
+    - claim: "invariant:all-time-unchanged the all-time board reads the same key as before."
+      kind: guard
+      proof: "grep: LEADERBOARD_KEY = \"leaderboard\" in lib/redis/client.ts"
+  rationale: |
+    Gap: a good score for the hour can be missing from the hourly board once 100 better scores exist.
+    Settled by lookup: where is the period applied? -> after zrange(LEADERBOARD_KEY, 0, 99) in GET (app/api/leaderboard/route.ts).
