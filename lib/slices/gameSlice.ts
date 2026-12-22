@@ -3,7 +3,7 @@ import { generateIslands } from "../utils/islandGenerator"
 import { validateWord } from "../services/dictionaryService"
 import { generateObjectives, checkObjectives, type Objective } from "../utils/objectiveGenerator"
 import { seedRandom } from "../utils/seedRandom"
-import { currentPuzzleId } from "../utils/puzzleClock"
+import { currentPuzzleId, type PuzzleMode } from "../utils/puzzleClock"
 import {
   GAME_DURATION_SECONDS,
   COMBO_TIME_WINDOW_MS,
@@ -39,6 +39,8 @@ interface GameState {
   objectives: Objective[]
   completedObjectives: string[]
   message: string
+  puzzleMode: PuzzleMode
+  /** Id of the puzzle on the board; see currentPuzzleId. */
   gameTimestamp: string
   // Properties
   comboCount: number
@@ -77,14 +79,14 @@ interface GameState {
   preserveFinalState: boolean
 }
 
-// Build the board and its objectives for one hour. Same timestamp, same puzzle.
+// Build the board and its objectives for one puzzle id. Same id, same puzzle.
 const createPuzzle = (timestamp: string): { islands: Island[]; objectives: Objective[] } => {
   const seed = seedRandom(timestamp)
   const islands = generateIslands(seed)
   return { islands, objectives: generateObjectives(seed, islands) }
 }
 
-const hourlyTimestamp = currentPuzzleId()
+const hourlyTimestamp = currentPuzzleId("hourly")
 const initialPuzzle = createPuzzle(hourlyTimestamp)
 
 const initialState: GameState = {
@@ -98,6 +100,7 @@ const initialState: GameState = {
   objectives: initialPuzzle.objectives,
   completedObjectives: [],
   message: "Select islands to form words!",
+  puzzleMode: "hourly",
   gameTimestamp: hourlyTimestamp,
   // Properties
   comboCount: 0,
@@ -136,16 +139,16 @@ const initialState: GameState = {
   preserveFinalState: false,
 }
 
-// Swap in the current hour's puzzle if the board is from an earlier hour.
+// Swap in the current puzzle for the chosen mode if another one is on the board.
 // Returns true when the puzzle changed.
 const loadCurrentPuzzle = (state: GameState): boolean => {
-  const currentHourTimestamp = currentPuzzleId()
-  if (currentHourTimestamp === state.gameTimestamp) return false
+  const currentTimestamp = currentPuzzleId(state.puzzleMode)
+  if (currentTimestamp === state.gameTimestamp) return false
 
-  const puzzle = createPuzzle(currentHourTimestamp)
+  const puzzle = createPuzzle(currentTimestamp)
   state.islands = puzzle.islands
   state.objectives = puzzle.objectives
-  state.gameTimestamp = currentHourTimestamp
+  state.gameTimestamp = currentTimestamp
   return true
 }
 
@@ -510,6 +513,15 @@ export const gameSlice = createSlice({
       state.objectiveCompletionNotification.isVisible = false
     },
 
+    setPuzzleMode: (state, action: PayloadAction<PuzzleMode>) => {
+      // The mode belongs to a round, so it can only change between rounds
+      if (state.gameActive || state.gameOver) return
+
+      state.puzzleMode = action.payload
+      loadCurrentPuzzle(state)
+      state.message = "Select islands to form words!"
+    },
+
     checkForNewPuzzle: (state) => {
       // Never touch the board, score or found words during a round or while the
       // results are on screen. The next start or reset loads the new puzzle.
@@ -569,6 +581,7 @@ export const {
   setGameTheme,
   hidePointsAnimation,
   hideObjectiveNotification,
+  setPuzzleMode,
   checkForNewPuzzle,
   resetInvalidSubmission,
   clearInvalidIslandSelection,

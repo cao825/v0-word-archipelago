@@ -6,10 +6,11 @@ import type { Objective } from "@/lib/slices/gameSlice"
 import { motion, AnimatePresence } from "framer-motion"
 import ScoreSubmission from "./score-submission"
 import ShareResults from "./share-results"
+import DailyResult from "./daily-result"
 import { useSelector, useDispatch } from "react-redux"
 import type { RootState } from "@/lib/store"
 import { resetGameAfterReview } from "@/lib/slices/gameSlice"
-import { formatCountdown, msUntilNextPuzzle } from "@/lib/utils/puzzleClock"
+import { formatCountdown, msUntilNextPuzzle, type PuzzleMode } from "@/lib/utils/puzzleClock"
 
 interface GameOverModalProps {
   score: number
@@ -17,7 +18,8 @@ interface GameOverModalProps {
   objectives: Objective[]
   onResetGame: () => void
   onShare: () => void
-  puzzleDate?: string
+  puzzleDate: string
+  puzzleMode: PuzzleMode
 }
 
 export default function GameOverModal({
@@ -26,9 +28,10 @@ export default function GameOverModal({
   objectives,
   onResetGame,
   onShare,
-  puzzleDate = new Date().toISOString(),
+  puzzleDate,
+  puzzleMode,
 }: GameOverModalProps) {
-  const [msRemaining, setMsRemaining] = useState(msUntilNextPuzzle)
+  const [msRemaining, setMsRemaining] = useState(() => msUntilNextPuzzle(puzzleMode))
 
   const [isVisible, setIsVisible] = useState(false)
   const [showScoreSubmission, setShowScoreSubmission] = useState(false)
@@ -56,9 +59,9 @@ export default function GameOverModal({
   // Count down to the next puzzle. Nothing reloads at zero: that would throw away
   // the results and any initials being typed. "Play Again" loads the new puzzle.
   useEffect(() => {
-    const interval = setInterval(() => setMsRemaining(msUntilNextPuzzle()), 1000)
+    const interval = setInterval(() => setMsRemaining(msUntilNextPuzzle(puzzleMode)), 1000)
     return () => clearInterval(interval)
-  }, [])
+  }, [puzzleMode])
 
   // Find longest word and highest scoring word
   const gameStats = useMemo(() => {
@@ -78,12 +81,12 @@ export default function GameOverModal({
 
   // Check if score qualifies for leaderboard - only check once when component mounts
   useEffect(() => {
-    // Only show score submission if score is greater than 0 and not already submitted
-    if (score > 0 && !scoreSubmitted) {
+    // The shared leaderboard compares hourly boards, so daily scores stay on this device
+    if (puzzleMode === "hourly" && score > 0 && !scoreSubmitted) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- One-time reveal gated by (score > 0 && !scoreSubmitted): fires at most once when the modal opens with a qualifying score; the guard prevents a re-render loop.
       setShowScoreSubmission(true)
     }
-  }, [score, scoreSubmitted])
+  }, [puzzleMode, score, scoreSubmitted])
 
   // Update the onShare function to show the share results
   const handleShare = () => {
@@ -124,7 +127,7 @@ export default function GameOverModal({
           }}
           exit={{ scale: 0.9, opacity: 0 }}
           transition={{ type: "spring", damping: 25, stiffness: 300 }}
-          className="bg-slate-900 rounded-lg shadow-xl w-[90%] max-w-md m-4"
+          className="bg-slate-900 rounded-lg shadow-xl w-[90%] max-w-md m-4 max-h-[calc(100dvh-2rem)] overflow-y-auto"
         >
           {showScoreSubmission && !scoreSubmitted ? (
             <div className="p-5">
@@ -210,6 +213,8 @@ export default function GameOverModal({
                   <div className="text-slate-200 text-xs">Objectives</div>
                 </div>
               </motion.div>
+
+              {puzzleMode === "daily" && score > 0 && <DailyResult puzzleId={puzzleDate} score={score} />}
 
               {/* Game highlights section */}
               {foundWords.length > 0 && (

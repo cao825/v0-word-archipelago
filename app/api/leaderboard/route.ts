@@ -80,7 +80,7 @@ export async function GET(request: Request) {
 
         // Apply timeframe filters
         if (timeframe === "hourly") {
-          if (entry.timestamp >= currentPuzzleStart()) {
+          if (entry.timestamp >= currentPuzzleStart("hourly")) {
             entries.push(entry)
           }
         } else if (timeframe === "daily") {

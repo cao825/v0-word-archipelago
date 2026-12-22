@@ -11,6 +11,7 @@ import {
   resetGame,
   resetGameAfterReview,
   setGameTheme,
+  setPuzzleMode,
   type GameTheme,
   resetInvalidSubmission,
   hidePointsAnimation,
@@ -29,6 +30,7 @@ import LiveWordDisplay from "./live-word-display"
 import AudioManager from "./audio-manager"
 import PointsAnimation from "./points-animation"
 import NextPuzzleCountdown from "./next-puzzle-countdown"
+import PuzzleModePicker from "./puzzle-mode-picker"
 import CompactTopBar from "./compact-top-bar"
 import FloatingGameControls from "./floating-game-controls"
 import ModalOverlay from "./modal-overlay"
@@ -64,6 +66,7 @@ export default function GameBoard() {
   const successfulSubmission = useAppSelector((state) => state.game.successfulSubmission)
   const comboCount = useAppSelector((state) => state.game.comboCount)
   const puzzleDate = useAppSelector((state) => state.game.gameTimestamp)
+  const puzzleMode = useAppSelector((state) => state.game.puzzleMode)
   const pointsAnimation = useAppSelector((state) => state.game.pointsAnimation)
   const bonusWords = useAppSelector((state) => state.game.bonusWords || [])
 
@@ -397,7 +400,8 @@ export default function GameBoard() {
       <div className="flex flex-col transition-all duration-300">
         {!gameActive && !gameOver && (
           <div className="mb-4">
-            <NextPuzzleCountdown />
+            <PuzzleModePicker mode={puzzleMode} onChange={(mode) => dispatch(setPuzzleMode(mode))} />
+            <NextPuzzleCountdown mode={puzzleMode} />
           </div>
         )}
 
@@ -458,6 +462,7 @@ export default function GameBoard() {
             onResetGame={handleResetGameAfterReview}
             onShare={handleShareResults}
             puzzleDate={puzzleDate}
+            puzzleMode={puzzleMode}
           />
         </Suspense>
       </Activity>

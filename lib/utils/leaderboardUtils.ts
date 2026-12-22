@@ -212,7 +212,7 @@ export async function loadLeaderboard(timeframe: LeaderboardTimeframe): Promise<
 export function getHourlyLeaderboard(): LeaderboardEntry[] {
   try {
     const entries = getLocalLeaderboardEntries()
-    const puzzleStart = currentPuzzleStart()
+    const puzzleStart = currentPuzzleStart("hourly")
 
     const hourlyEntries = entries
       .filter((entry) => entry.timestamp >= puzzleStart)

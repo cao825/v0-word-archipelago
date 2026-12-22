@@ -26,7 +26,7 @@ export default function LeaderboardDisplay({ highlightInitials }: LeaderboardDis
   const [dailyLeaderboard, setDailyLeaderboard] = useState<LeaderboardEntry[]>(getDailyLeaderboard)
   const [allTimeLeaderboard, setAllTimeLeaderboard] = useState<LeaderboardEntry[]>(getAllTimeLeaderboard)
   const [lastRefreshed, setLastRefreshed] = useState<Date>(new Date())
-  const [puzzleStart, setPuzzleStart] = useState<number>(() => currentPuzzleStart())
+  const [puzzleStart, setPuzzleStart] = useState<number>(() => currentPuzzleStart("hourly"))
   const [activeTab, setActiveTab] = useState<string>("hourly")
   const [isLoading, setIsLoading] = useState<boolean>(true)
   const [isShared, setIsShared] = useState<boolean>(true)
@@ -60,7 +60,7 @@ export default function LeaderboardDisplay({ highlightInitials }: LeaderboardDis
     setAllTimeLeaderboard(allTime.entries)
     setIsShared(hourly.shared && daily.shared && allTime.shared)
     setLastRefreshed(new Date())
-    setPuzzleStart(currentPuzzleStart())
+    setPuzzleStart(currentPuzzleStart("hourly"))
     initialScrollCompletedRef.current = { hourly: false, daily: false, alltime: false }
     setIsLoading(false)
   }, [])
