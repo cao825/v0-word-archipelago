@@ -3,6 +3,8 @@
  * Handles generation, validation, and checking of game objectives
  */
 
+import { findBoardWords } from "../services/boardSolver"
+
 /**
  * Represents a game objective that players need to complete
  */
@@ -222,6 +224,12 @@ export function generateObjectives(seed: () => number, islands: any[]): Objectiv
     const usedTypes = new Set<string>()
     const usedParameters = new Set<string>()
 
+    // Only offer goals that some word on this board completes. A board with no
+    // words at all has no such goal, so fall back to unchecked ones.
+    const boardWords = findBoardWords(islands)
+    const canComplete = (matches: (word: string) => boolean) => boardWords.length === 0 || boardWords.some(matches)
+    const boardLetters = [...new Set(islands.map((island) => island.letter?.toLowerCase() || ""))].filter(Boolean)
+
     // Define objective types and their generation/validation logic
     const objectiveTypes = [
       {
@@ -231,6 +239,7 @@ export function generateObjectives(seed: () => number, islands: any[]): Objectiv
           const maxLength = Math.min(6, islands.length)
           return Math.floor(seed() * (maxLength - 2)) + 3 // 3 to maxLength letter words
         },
+        allParameters: [3, 4, 5, 6].filter((length) => length <= islands.length),
         checkCompletion: (word: string, parameter: string | number): boolean => {
           const targetLength = typeof parameter === "number" ? parameter : Number.parseInt(parameter as string, 10)
           if (isNaN(targetLength)) return false
@@ -248,6 +257,7 @@ export function generateObjectives(seed: () => number, islands: any[]): Objectiv
           if (availableLetters.length === 0) return "a"
           return availableLetters[Math.floor(seed() * availableLetters.length)]
         },
+        allParameters: boardLetters,
         checkCompletion: (word: string, parameter: string | number): boolean => {
           if (!parameter || typeof parameter !== "string") return false
           return word.toLowerCase().startsWith(parameter.toString().toLowerCase())
@@ -264,6 +274,7 @@ export function generateObjectives(seed: () => number, islands: any[]): Objectiv
           if (availableLetters.length === 0) return "a"
           return availableLetters[Math.floor(seed() * availableLetters.length)]
         },
+        allParameters: boardLetters,
         checkCompletion: (word: string, parameter: string | number): boolean => {
           if (!parameter || typeof parameter !== "string") return false
           return word.toLowerCase().endsWith(parameter.toString().toLowerCase())
@@ -280,6 +291,7 @@ export function generateObjectives(seed: () => number, islands: any[]): Objectiv
           if (availableLetters.length === 0) return "a"
           return availableLetters[Math.floor(seed() * availableLetters.length)]
         },
+        allParameters: boardLetters,
         checkCompletion: (word: string, parameter: string | number): boolean => {
           if (!parameter || typeof parameter !== "string") return false
           return word.toLowerCase().includes(parameter.toString().toLowerCase())
@@ -315,6 +327,21 @@ export function generateObjectives(seed: () => number, islands: any[]): Objectiv
         uniqueKey = `${objectiveType.type}-${parameter}`
       }
 
+      // If no word on the board completes this goal, pick one that can be completed
+      if (!canComplete((word) => objectiveType.checkCompletion(word, parameter))) {
+        const possible = objectiveType.allParameters.filter(
+          (candidate) =>
+            !usedParameters.has(`${objectiveType.type}-${candidate}`) &&
+            canComplete((word) => objectiveType.checkCompletion(word, candidate)),
+        )
+        if (possible.length === 0) {
+          usedTypes.add(objectiveType.type)
+          continue
+        }
+        parameter = possible[Math.floor(seed() * possible.length)]
+        uniqueKey = `${objectiveType.type}-${parameter}`
+      }
+
       // If we found a unique parameter, add the objective
       if (!usedParameters.has(uniqueKey)) {
         usedTypes.add(objectiveType.type)
@@ -343,7 +370,7 @@ export function generateObjectives(seed: () => number, islands: any[]): Objectiv
         // Use length objectives as fallbacks with different lengths
         for (const length of fallbackLengths) {
           const uniqueKey = `length-${length}`
-          if (!usedParameters.has(uniqueKey)) {
+          if (!usedParameters.has(uniqueKey) && canComplete((word) => word.length === length)) {
             usedParameters.add(uniqueKey)
             objectives.push({
               id: `length-${length}`,

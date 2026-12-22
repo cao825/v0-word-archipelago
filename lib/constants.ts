@@ -32,6 +32,10 @@ export const MIN_ISLAND_DISTANCE = 85
 export const MULTIPLIER_CHANCE = 0.2
 /** Probability (of multiplier islands) that the multiplier is 3x rather than 2x. */
 export const TRIPLE_MULTIPLIER_CHANCE = 0.05
+/** Fewest words a board may contain; a board with fewer is generated again. */
+export const MIN_BOARD_WORDS = 20
+/** How many boards to try before accepting one below {@link MIN_BOARD_WORDS}. */
+export const MAX_BOARD_ATTEMPTS = 20
 
 // --- Leaderboard ---
 /** Max entries kept in the local leaderboard fallback. */
