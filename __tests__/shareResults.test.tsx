@@ -5,6 +5,9 @@ import { SITE_URL } from "../lib/site-config"
 import { formatPuzzleDate } from "../lib/utils/puzzleDate"
 import { click, findButton, mount, unmountAll } from "./mount"
 
+// Drawing the share image is slow in jsdom and is not what these tests check.
+vi.mock("html2canvas", () => ({ default: async () => ({ toDataURL: () => "data:image/png;base64," }) }))
+
 const setNavigator = (key: "clipboard" | "share", value: unknown) =>
   Object.defineProperty(navigator, key, { value, configurable: true })
 
