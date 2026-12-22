@@ -1,0 +1,34 @@
+- id: WORDISLES-T6
+  title: "ci: the Claude review only comments once the fleet merges here"
+  repo: v0-word-archipelago
+  type: implement
+  status: queued
+  dispatch_hold: true
+  attempts: 0
+  origin: operator
+  verify: auto
+  priority: 1
+  files:
+    - .github/workflows/claude-review.yml
+  design: |
+    HELD until the fleet runs live in this repo. In shadow mode the Claude review is the one that merges, so this must
+    not land early.
+    The workflow approves pull requests and queues their merge. Once the fleet reviews and merges here, two reviewers
+    would each have that power.
+    1. Replace the prompt's Merge Phase with: post one summary comment, do not approve, do not merge.
+    2. Set the job's contents permission to read, and remove the prompt's Fix Phase.
+    3. Remove the skip of remudero-fleet[bot] and add allowed_bots: "remudero-fleet", so the review also comments on the
+       fleet's own pull requests.
+    The action refuses to run on a pull request that changes its own file, so the next pull request is the live check.
+    INVARIANT dependabot-skip-kept: the job still skips dependabot[bot].
+  acceptance:
+    - claim: "The review no longer queues a merge."
+      proof: "grep-absent: gh pr merge <number> in .github/workflows/claude-review.yml"
+    - claim: "The review accepts the fleet's pull requests."
+      proof: "grep: allowed_bots: \"remudero-fleet\" in .github/workflows/claude-review.yml"
+    - claim: "invariant:dependabot-skip-kept Dependabot pull requests are still skipped."
+      kind: guard
+      proof: "grep: github\\.event\\.pull_request\\.user\\.login != 'dependabot\\[bot\\]' in .github/workflows/claude-review.yml"
+  rationale: |
+    Gap: two reviewers with merge rights on one pull request race each other.
+    Settled by lookup: can the review merge today? -> yes; its Merge Phase runs gh pr merge --auto (.github/workflows/claude-review.yml).
