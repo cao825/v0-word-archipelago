@@ -2,10 +2,8 @@
 // Uses comprehensive English dictionary (275,000+ words)
 import words from "an-array-of-english-words"
 import { canFormWord, getWordDifficulty } from "./word-utils"
+import { MIN_WORD_LENGTH } from "../constants"
 import { applyValidationRules, validationRules } from "./validation-rules"
-
-// Minimum word length for validation (game rule)
-const MIN_WORD_LENGTH = 3
 
 // Create a Set for O(1) lookups - filter to 3+ letter words for game purposes
 const dictionarySet = new Set(
