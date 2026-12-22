@@ -1,0 +1,83 @@
+"use client"
+
+import { useEffect, useRef, useState, type KeyboardEvent } from "react"
+import { isArrowKey, nextIsland } from "@/lib/services/boardNavigation"
+import type { Island } from "@/lib/slices/gameSlice"
+
+// The board is drawn in these units, then scaled to fit the screen
+const BOARD_SIZE = 600
+
+interface IslandButtonsProps {
+  islands: Island[]
+  selectedIslands: string[]
+  onPick: (id: string) => void
+  onSubmit: () => void
+}
+
+const describe = (island: Island, islands: Island[]) => {
+  const links = island.connections.map((id) => islands.find((other) => other.id === id)?.letter).filter(Boolean)
+  const multiplier = island.multiplier && island.multiplier > 1 ? `, ${island.multiplier} times points` : ""
+  return `${island.letter}${multiplier}, linked to ${links.join(", ")}`
+}
+
+/**
+ * Real buttons over the islands on the canvas, for keyboards and screen readers.
+ * The arrow keys move between islands; Space or Enter picks one, and Enter on
+ * the last picked island submits the word. Taps and clicks go through to the canvas.
+ */
+export default function IslandButtons({ islands, selectedIslands, onPick, onSubmit }: IslandButtonsProps) {
+  const buttonsRef = useRef(new Map<string, HTMLButtonElement>())
+  const [currentId, setCurrentId] = useState<string | null>(null)
+  // The board can change under us, so fall back to its first island
+  const tabStop = islands.some((island) => island.id === currentId) ? currentId : islands[0]?.id
+  const lastPicked = selectedIslands[selectedIslands.length - 1]
+
+  // The Start button that had the focus is gone once the round begins
+  useEffect(() => {
+    if (document.activeElement === document.body) {
+      buttonsRef.current.values().next().value?.focus({ preventScroll: true })
+    }
+  }, [])
+
+  const handleKeyDown = (event: KeyboardEvent, id: string) => {
+    if (isArrowKey(event.key)) {
+      event.preventDefault()
+      const next = nextIsland(islands, id, event.key)
+      if (next) buttonsRef.current.get(next.id)?.focus()
+    } else if (event.key === "Enter" && id === lastPicked) {
+      event.preventDefault()
+      if (!event.repeat) onSubmit()
+    }
+  }
+
+  return (
+    <div role="group" aria-label="Letter islands" className="pointer-events-none absolute inset-0">
+      {islands.map((island) => (
+        <button
+          key={island.id}
+          ref={(button) => {
+            if (!button) return
+            buttonsRef.current.set(island.id, button)
+            return () => {
+              buttonsRef.current.delete(island.id)
+            }
+          }}
+          type="button"
+          tabIndex={island.id === tabStop ? 0 : -1}
+          aria-label={describe(island, islands)}
+          aria-pressed={selectedIslands.includes(island.id)}
+          onFocus={() => setCurrentId(island.id)}
+          onKeyDown={(event) => handleKeyDown(event, island.id)}
+          onClick={() => onPick(island.id)}
+          className="absolute -translate-x-1/2 -translate-y-1/2 rounded-full outline-none focus-visible:ring-4 focus-visible:ring-white"
+          style={{
+            left: `${(island.position.x / BOARD_SIZE) * 100}%`,
+            top: `${(island.position.y / BOARD_SIZE) * 100}%`,
+            width: `${((island.size * 2) / BOARD_SIZE) * 100}%`,
+            height: `${((island.size * 2) / BOARD_SIZE) * 100}%`,
+          }}
+        />
+      ))}
+    </div>
+  )
+}
