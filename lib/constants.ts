@@ -42,6 +42,10 @@ export const LEADERBOARD_DISPLAY_LIMIT = 10
 export const LEADERBOARD_SUBMISSION_COOLDOWN_MS = 5000
 /** How long the game waits for the shared leaderboard before treating it as down, in milliseconds. */
 export const LEADERBOARD_REQUEST_TIMEOUT_MS = 8000
+/** Delay before showing the leaderboard after a successful shared submission, in milliseconds. */
+export const SHARED_RESULT_DELAY_MS = 1200
+/** Delay before showing the leaderboard after a device-only save, in milliseconds. */
+export const DEVICE_RESULT_DELAY_MS = 3000
 /**
  * Server-side maximum accepted score. A generous ceiling that rejects only the absurd:
  * a loose theoretical best game (120s, up to ~60 words, a 16-island word = 160 base,

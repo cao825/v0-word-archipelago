@@ -5,6 +5,7 @@ import { useState, useEffect, useRef } from "react"
 import { Trophy, Check } from "lucide-react"
 import LeaderboardDisplay from "./leaderboard-display"
 import { formatInitials, submitLeaderboardEntry, type SubmissionResult } from "@/lib/utils/leaderboardUtils"
+import { SHARED_RESULT_DELAY_MS, DEVICE_RESULT_DELAY_MS } from "@/lib/constants"
 
 interface ScoreSubmissionProps {
   score: number
@@ -77,7 +78,7 @@ export default function ScoreSubmission({
       setResult(submission)
 
       // Leave time to read the result before showing the leaderboard
-      setTimeout(() => setShowLeaderboard(true), submission === "shared" ? 1200 : 3000)
+      setTimeout(() => setShowLeaderboard(true), submission === "shared" ? SHARED_RESULT_DELAY_MS : DEVICE_RESULT_DELAY_MS)
     } catch (error) {
       console.error("Error submitting score:", error)
       setError("Failed to submit score. Please try again.")
