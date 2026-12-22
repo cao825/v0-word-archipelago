@@ -79,12 +79,17 @@ jobs:
     # the render and auto-deploy to the public site, so dependency bumps get
     # human review. github-actions[bot] is skipped to prevent self-loops on
     # Claude's push-backs.
+    #
+    # remudero-fleet[bot] PRs are SKIPPED: the Remudero fleet reviews and merges its own work, and two
+    # reviewers with merge rights on one PR race each other. While the fleet runs here in shadow mode it
+    # must not merge anything, and this job would do that for it.
     if: |
       (github.event_name == 'pull_request' &&
        github.event.pull_request.draft == false &&
        github.event.pull_request.head.repo.full_name == github.repository &&
        github.event.pull_request.user.login != 'dependabot[bot]' &&
        github.event.pull_request.user.login != 'github-actions[bot]' &&
+       github.event.pull_request.user.login != 'remudero-fleet[bot]' &&
        !contains(github.event.pull_request.head.ref, 'claude-fix'))
       ||
       (github.event_name == 'issue_comment' &&
@@ -342,8 +347,9 @@ jobs:
           # Coarser scopes are not a meaningful widening: `Bash(gh api:*)` was already
           # granted, and `gh api` can drive the whole GitHub API with the job's token,
           # so `Bash(gh:*)` adds essentially no new authority.
+          # `opus` is an alias for the current Opus model, so this job never pins a model that gets retired.
           claude_args: |
-            --model claude-opus-4-6
+            --model opus
             --max-turns 50
             --allowedTools Edit,Write,Read,Bash(git:*),Bash(gh:*),Bash(npx:*),Bash(pnpm:*),mcp__github_inline_comment__create_inline_comment
 
