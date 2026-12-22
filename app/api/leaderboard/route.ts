@@ -35,13 +35,6 @@ async function isWithinRateLimit(ip: string): Promise<boolean> {
   }
 }
 
-// Neutralize log injection (CWE-117): strip CR/LF/line-separators and other
-// control chars from attacker-controlled values before they reach a log sink,
-// so a request can't forge log lines. Keeps the real value, just newline-safe.
-function sanitizeForLog(value: string): string {
-  return value.replace(/[\r\n\u2028\u2029]+/g, " ").replace(/[\u0000-\u001f\u007f]/g, "")
-}
-
 // Helper to generate unique entry ID
 function generateEntryId(): string {
   return `${Date.now()}-${Math.random().toString(36).substring(2, 9)}`
@@ -111,8 +104,6 @@ export async function POST(request: Request) {
   try {
     const body = await request.json()
 
-    console.log("Received leaderboard submission:", sanitizeForLog(JSON.stringify(body)))
-
     // R1 + R3 — strict, credential-free validation (pure; rejects rather than truncates).
     const result = validateLeaderboardSubmission(body)
     if (!result.ok) {
@@ -143,7 +134,8 @@ export async function POST(request: Request) {
     // Store entry data in hash
     await redis.hset(LEADERBOARD_DATA_KEY, { [entryId]: JSON.stringify(record) })
 
-    console.log("Successfully added leaderboard entry for:", sanitizeForLog(submission.player_initials))
+    // Log only the server-made id: request text never reaches the log (CWE-117).
+    console.log("Added leaderboard entry", entryId)
     return NextResponse.json({ success: true, message: "Leaderboard entry added successfully" })
   } catch (error) {
     console.error("Error in leaderboard API:", error)
