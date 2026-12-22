@@ -28,7 +28,6 @@ TypeScript (strict, build-enforced) · **pnpm 10.34.4** · Tailwind **v4** · Vi
 - `app/` — App Router pages + API routes:
   - `app/api/leaderboard` — Upstash Redis read/write (`KV_REST_API_URL` /
     `KV_REST_API_TOKEN`, `process.env` only).
-  - `app/api/og` — dynamic `next/og` share image.
 
 This is a **turn-based Redux + DOM** game: no `<canvas>`, no WebGL, no
 `requestAnimationFrame` loop. The sibling Three.js/game-loop rules are **N-A** (see
