@@ -1,19 +1,20 @@
-import { act, fireEvent, render, screen } from "@testing-library/react"
+import { act } from "react"
 import LeaderboardDisplay from "../components/leaderboard-display"
 import ScoreSubmission from "../components/score-submission"
 import { LEADERBOARD_REQUEST_TIMEOUT_MS } from "../lib/constants"
+import { click, mount, pageText, type, unmountAll } from "./mount"
 
 const UNAVAILABLE = /shared leaderboard is unavailable/i
 
 const respond = (ok: boolean, body: unknown) =>
   Promise.resolve({ ok, status: ok ? 200 : 500, json: async () => body } as Response)
 
-const fetchMock = jest.fn()
+const fetchMock = vi.fn()
 const requests = (method: string) =>
   fetchMock.mock.calls.filter(([, init]) => (init?.method ?? "GET") === method).length
 
 const submitScore = async (initials: string) => {
-  render(
+  await mount(
     <ScoreSubmission
       score={120}
       wordsFound={4}
@@ -23,25 +24,24 @@ const submitScore = async (initials: string) => {
       onSkip={() => {}}
     />,
   )
-  fireEvent.change(screen.getByLabelText(/initials/i), { target: { value: initials } })
-  await act(async () => {
-    fireEvent.click(screen.getByRole("button", { name: "Submit Score" }))
-  })
+  await type(document.querySelector<HTMLInputElement>("#initials")!, initials)
+  await click("Submit Score")
 }
 
 describe("shared leaderboard", () => {
   beforeEach(() => {
-    jest.useFakeTimers()
-    jest.spyOn(console, "error").mockImplementation(() => {})
+    vi.useFakeTimers()
+    vi.spyOn(console, "error").mockImplementation(() => {})
     window.localStorage.clear()
     fetchMock.mockReset()
     global.fetch = fetchMock as unknown as typeof fetch
-    AbortSignal.timeout = jest.fn(() => new AbortController().signal)
+    AbortSignal.timeout = vi.fn(() => new AbortController().signal)
   })
 
   afterEach(() => {
-    jest.useRealTimers()
-    jest.restoreAllMocks()
+    unmountAll()
+    vi.useRealTimers()
+    vi.restoreAllMocks()
   })
 
   describe("when it is down", () => {
@@ -55,19 +55,17 @@ describe("shared leaderboard", () => {
         ]),
       )
 
-      await act(async () => {
-        render(<LeaderboardDisplay />)
-      })
+      await mount(<LeaderboardDisplay />)
 
-      expect(screen.getByRole("status").textContent).toMatch(UNAVAILABLE)
-      expect(screen.getByText("ZOE")).toBeTruthy()
+      expect(document.querySelector("[role=status]")?.textContent).toMatch(UNAVAILABLE)
+      expect(pageText()).toContain("ZOE")
     })
 
     it("tells the player the score was saved only on this device", async () => {
       await submitScore("zoe")
 
-      expect(screen.getByText("Saved on this device")).toBeTruthy()
-      expect(screen.queryByText("Score Submitted!")).toBeNull()
+      expect(pageText()).toContain("Saved on this device")
+      expect(pageText()).not.toContain("Score Submitted!")
       expect(JSON.parse(window.localStorage.getItem("wordArchipelago_leaderboard")!)).toHaveLength(1)
     })
 
@@ -82,23 +80,21 @@ describe("shared leaderboard", () => {
     beforeEach(() => fetchMock.mockImplementation(() => respond(true, { success: true, data: [] })))
 
     it("shows no warning", async () => {
-      await act(async () => {
-        render(<LeaderboardDisplay />)
-      })
+      await mount(<LeaderboardDisplay />)
 
-      expect(screen.queryByRole("status")).toBeNull()
+      expect(document.querySelector("[role=status]")).toBeNull()
     })
 
     it("sends one score and one set of requests, even for short initials", async () => {
       // "zo" is stored as "ZOA". Looking for "ZO" used to refresh without end.
       await submitScore("zo")
-      expect(screen.getByText("Score Submitted!")).toBeTruthy()
+      expect(pageText()).toContain("Score Submitted!")
 
       await act(async () => {
-        await jest.advanceTimersByTimeAsync(5000)
+        await vi.advanceTimersByTimeAsync(5000)
       })
 
-      expect(screen.getByText("ZOA")).toBeTruthy()
+      expect(pageText()).toContain("ZOA")
       expect(requests("POST")).toBe(1)
       expect(requests("GET")).toBe(3)
     })
