@@ -1,0 +1,30 @@
+- id: WORDISLES-T4
+  title: "docs: CLAUDE.md says that the board is a canvas with an animation loop"
+  repo: v0-word-archipelago
+  type: implement
+  status: queued
+  attempts: 0
+  origin: operator
+  verify: auto
+  priority: 1
+  files:
+    - CLAUDE.md
+  design: |
+    CLAUDE.md tells every worker that the game has no canvas and no requestAnimationFrame loop. components/island-map.tsx
+    draws the board on a 2D canvas and animates the water with requestAnimationFrame.
+    Correct the "Not applicable" section: the board is a 2D canvas with an animation loop for the water, there is still no
+    WebGL or three.js, and game rules still advance only on Redux actions. Add one line that says work inside that loop
+    must not allocate per frame without need, and must stop when the board is not shown.
+    Change no other rule in the file.
+    INVARIANT hard-rules-kept: the "Hard rules" section is unchanged.
+  acceptance:
+    - claim: "The false statement is gone."
+      proof: "grep-absent: no `<canvas>` in CLAUDE.md"
+    - claim: "The file names the component that draws the board."
+      proof: "grep: components/island-map\\.tsx in CLAUDE.md"
+    - claim: "invariant:hard-rules-kept the pnpm rule is still there."
+      kind: guard
+      proof: "grep: pnpm 10 ONLY in CLAUDE.md"
+  rationale: |
+    Gap: workers and reviewers read this file first, and it describes a different game.
+    Settled by lookup: does the board use a canvas? -> yes; getContext("2d") and requestAnimationFrame (components/island-map.tsx).
