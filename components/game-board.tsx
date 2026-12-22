@@ -80,6 +80,7 @@ export default function GameBoard() {
   const [miniAchievement, setMiniAchievement] = useState({ title: "", visible: false })
   const [invalidIslandClick, setInvalidIslandClick] = useState(false)
   const [invalidClickPosition, setInvalidClickPosition] = useState({ x: 0, y: 0 })
+  const [round, setRound] = useState(0)
   const [allObjectivesNotificationShown, setAllObjectivesNotificationShown] = useState(false)
 
   // Refs
@@ -182,6 +183,7 @@ export default function GameBoard() {
 
   const handleStartGame = () => {
     dispatch(startGame())
+    setRound((previous) => previous + 1)
     lastScoreRef.current = 0
     lastFoundWordRef.current = ""
     currentWordRef.current = ""
@@ -446,7 +448,10 @@ export default function GameBoard() {
 
       <Activity mode={showGameOver ? "visible" : "hidden"}>
         <Suspense fallback={<div />}>
+          {/* Activity keeps a hidden modal's state, so give each round a fresh one.
+              Otherwise only the first round's score could ever be saved. */}
           <GameOverModal
+            key={round}
             score={score}
             foundWords={foundWords}
             objectives={objectives}
