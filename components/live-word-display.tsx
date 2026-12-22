@@ -1,6 +1,7 @@
 "use client"
 
 import { motion, AnimatePresence } from "framer-motion"
+import { MIN_WORD_LENGTH } from "@/lib/constants"
 
 interface LiveWordDisplayProps {
   currentWord: string
@@ -46,11 +47,11 @@ export default function LiveWordDisplay({
           <motion.div
             key="empty"
             initial={{ opacity: 0 }}
-            animate={{ opacity: 0.7 }}
+            animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="text-xs text-slate-400 italic"
+            className="text-sm text-sky-100"
           >
-            Select islands to form words
+            Link islands to spell words of {MIN_WORD_LENGTH} letters or more
           </motion.div>
         )}
       </AnimatePresence>

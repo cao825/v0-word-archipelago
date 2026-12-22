@@ -100,11 +100,11 @@ describe("Game Slice", () => {
   })
 
   describe("submitWord", () => {
-    it("should reject words less than 2 letters", () => {
+    it("should reject a single letter and keep it selected", () => {
       let state = gameReducer(initialState, selectIsland("island-0")) // Just 'A'
       state = gameReducer(state, submitWord())
       expect(state.invalidSubmission).toBe(true)
-      expect(state.message).toContain("at least 2 letters")
+      expect(state.message).toContain("at least 3 letters")
       // The too-short guard returns early and intentionally PRESERVES the
       // in-progress selection so the player can keep adding islands (unlike the
       // completed-submission paths, which clear it).
@@ -153,6 +153,7 @@ describe("Game Slice", () => {
       expect(state.successfulSubmission).toBe(false)
       expect(state.foundWords).not.toContain("ex")
       expect(state.selectedIslands).toEqual([])
+      expect(state.message).toContain("at least 3 letters")
     })
 
     it("should not allow submitting the same word twice", () => {

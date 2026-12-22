@@ -4,6 +4,8 @@
 // --- Timing ---
 /** Length of a round, in seconds (2 minutes). */
 export const GAME_DURATION_SECONDS = 120
+/** The fewest letters that count as a word. */
+export const MIN_WORD_LENGTH = 3
 /** Window for chaining words into a combo, in milliseconds (15 seconds). */
 export const COMBO_TIME_WINDOW_MS = 15000
 

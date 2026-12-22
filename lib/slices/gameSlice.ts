@@ -6,6 +6,7 @@ import { seedRandom } from "../utils/seedRandom"
 import { currentPuzzleId, type PuzzleMode } from "../utils/puzzleClock"
 import {
   GAME_DURATION_SECONDS,
+  MIN_WORD_LENGTH,
   COMBO_TIME_WINDOW_MS,
   POINTS_PER_LETTER,
   COMBO_BONUS_THRESHOLD,
@@ -79,6 +80,8 @@ interface GameState {
   // Track if the game should preserve the final state
   preserveFinalState: boolean
 }
+
+const TOO_SHORT_MESSAGE = `Words must be at least ${MIN_WORD_LENGTH} letters long!`
 
 // Build the board and its objectives for one puzzle id. Same id, same puzzle.
 const createPuzzle = (timestamp: string): { islands: Island[]; objectives: Objective[] } => {
@@ -212,7 +215,7 @@ export const gameSlice = createSlice({
       state.objectiveCompletionNotification.completedObjectiveIds = []
 
       if (state.selectedIslands.length < 2) {
-        state.message = "Words must be at least 2 letters long!"
+        state.message = TOO_SHORT_MESSAGE
         state.invalidSubmission = true
         return
       }
@@ -359,7 +362,7 @@ export const gameSlice = createSlice({
           }
         }
       } else {
-        state.message = "Not a valid word!"
+        state.message = word.length < MIN_WORD_LENGTH ? TOO_SHORT_MESSAGE : "Not a valid word!"
         state.invalidSubmission = true
         // Reset combo count on invalid submission
         state.comboCount = 0

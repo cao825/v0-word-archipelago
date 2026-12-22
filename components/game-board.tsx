@@ -19,7 +19,13 @@ import {
 import { useGameTimer } from "@/lib/hooks/use-game-timer"
 import { usePuzzleChecker } from "@/lib/hooks/use-puzzle-checker"
 import { useViewport } from "@/lib/hooks/use-viewport"
-import { BONUS_WORD_MIN_LENGTH, COMBO_BONUS_THRESHOLD, ISLAND_SELECTED_MESSAGE } from "@/lib/constants"
+import {
+  BONUS_WORD_MIN_LENGTH,
+  COMBO_BONUS_THRESHOLD,
+  GAME_DURATION_SECONDS,
+  ISLAND_SELECTED_MESSAGE,
+  MIN_WORD_LENGTH,
+} from "@/lib/constants"
 import { Activity } from "react"
 
 import IslandButtons from "./island-buttons"
@@ -414,6 +420,10 @@ export default function GameBoard() {
           <div className="mb-4">
             <PuzzleModePicker mode={puzzleMode} onChange={(mode) => dispatch(setPuzzleMode(mode))} />
             <NextPuzzleCountdown mode={puzzleMode} />
+            <p className="px-4 text-center text-sm text-sky-100">
+              Follow the dotted lines from island to island to spell words of {MIN_WORD_LENGTH} letters or more. You have{" "}
+              {GAME_DURATION_SECONDS / 60} minutes.
+            </p>
           </div>
         )}
 
