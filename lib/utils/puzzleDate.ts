@@ -1,16 +1,20 @@
 /**
- * The date and hour of a puzzle in the player's own time zone, for people to read.
- * @param timestamp - A puzzle timestamp, "YYYY-MM-DD-HH" in UTC. `new Date()` can't parse this.
+ * A puzzle's date for people to read. An hourly puzzle's time is shown in the
+ * player's own time zone. A daily puzzle keeps its UTC date everywhere, so
+ * friends comparing results see the same date.
+ * @param puzzleId - "YYYY-MM-DD-HH" or "YYYY-MM-DD", in UTC. `new Date()` can't parse the first.
  */
-export function formatPuzzleDate(timestamp: string): string {
-  const match = /^(\d{4})-(\d{2})-(\d{2})-(\d{2})$/.exec(timestamp)
+export function formatPuzzleDate(puzzleId: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})(?:-(\d{2}))?$/.exec(puzzleId)
   if (!match) return ""
 
   const [year, month, day, hour] = match.slice(1).map(Number)
+  const date: Intl.DateTimeFormatOptions = { month: "short", day: "numeric", year: "numeric" }
+  if (match[4] === undefined) {
+    return new Date(Date.UTC(year, month - 1, day)).toLocaleDateString("en-US", { ...date, timeZone: "UTC" })
+  }
   return new Date(Date.UTC(year, month - 1, day, hour)).toLocaleString("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
+    ...date,
     hour: "numeric",
     minute: "2-digit",
   })

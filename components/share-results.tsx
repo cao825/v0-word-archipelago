@@ -35,7 +35,7 @@ export default function ShareResults({
 
   const formattedDate = formatPuzzleDate(puzzleDate)
 
-  const shareText = `🏝️ Word Isles: ${formattedDate}\n\n🏆 Score: ${score}\n📚 Words: ${foundWordsCount}\n🎯 Objectives: ${actualCompletedObjectives}/${totalObjectives}\n\nPlay now at ${SITE_URL}`
+  const shareText = `🏝️ Word Isles${puzzleDate.length === 10 ? " Daily" : ""}: ${formattedDate}\n\n🏆 Score: ${score}\n📚 Words: ${foundWordsCount}\n🎯 Objectives: ${actualCompletedObjectives}/${totalObjectives}\n\nPlay now at ${SITE_URL}`
 
   // Generate share image
   useEffect(() => {

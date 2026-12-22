@@ -69,6 +69,10 @@ describe("formatPuzzleDate", () => {
     expect(formatPuzzleDate("2026-12-22-15")).toContain(local)
   })
 
+  it("shows a daily puzzle's date the same everywhere", () => {
+    expect(formatPuzzleDate("2026-12-22")).toBe("Dec 22, 2026")
+  })
+
   it("shows nothing for a timestamp it can't read", () => {
     expect(formatPuzzleDate("")).toBe("")
   })
