@@ -1,7 +1,7 @@
 # Tests
 __tests__
-jest.config.js
-jest.setup.js
+vitest.config.mts
+vitest.setup.js
 
 # Development files
 .vscode
