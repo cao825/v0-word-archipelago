@@ -3,6 +3,7 @@ import { generateIslands } from "../utils/islandGenerator"
 import { validateWord } from "../services/dictionaryService"
 import { generateObjectives, checkObjectives, type Objective } from "../utils/objectiveGenerator"
 import { seedRandom } from "../utils/seedRandom"
+import { currentPuzzleId } from "../utils/puzzleClock"
 import {
   GAME_DURATION_SECONDS,
   COMBO_TIME_WINDOW_MS,
@@ -76,12 +77,6 @@ interface GameState {
   preserveFinalState: boolean
 }
 
-// Get current hour timestamp (YYYY-MM-DD-HH format)
-const getCurrentHourTimestamp = (): string => {
-  const now = new Date()
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}-${String(now.getHours()).padStart(2, "0")}`
-}
-
 // Build the board and its objectives for one hour. Same timestamp, same puzzle.
 const createPuzzle = (timestamp: string): { islands: Island[]; objectives: Objective[] } => {
   const seed = seedRandom(timestamp)
@@ -89,7 +84,7 @@ const createPuzzle = (timestamp: string): { islands: Island[]; objectives: Objec
   return { islands, objectives: generateObjectives(seed, islands) }
 }
 
-const hourlyTimestamp = getCurrentHourTimestamp()
+const hourlyTimestamp = currentPuzzleId()
 const initialPuzzle = createPuzzle(hourlyTimestamp)
 
 const initialState: GameState = {
@@ -144,7 +139,7 @@ const initialState: GameState = {
 // Swap in the current hour's puzzle if the board is from an earlier hour.
 // Returns true when the puzzle changed.
 const loadCurrentPuzzle = (state: GameState): boolean => {
-  const currentHourTimestamp = getCurrentHourTimestamp()
+  const currentHourTimestamp = currentPuzzleId()
   if (currentHourTimestamp === state.gameTimestamp) return false
 
   const puzzle = createPuzzle(currentHourTimestamp)
@@ -584,6 +579,3 @@ export const {
 const gameReducer = gameSlice.reducer
 
 export default gameReducer
-
-// Export the utility function for other components
-export { getCurrentHourTimestamp }
