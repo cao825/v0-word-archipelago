@@ -1,11 +1,9 @@
 "use client"
 
 import { useEffect, useRef, useState, type KeyboardEvent } from "react"
+import { BOARD_SIZE } from "@/lib/constants"
 import { isArrowKey, nextIsland } from "@/lib/services/boardNavigation"
 import type { Island } from "@/lib/slices/gameSlice"
-
-// The board is drawn in these units, then scaled to fit the screen
-const BOARD_SIZE = 600
 
 interface IslandButtonsProps {
   islands: Island[]
