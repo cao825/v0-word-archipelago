@@ -16,12 +16,13 @@ async function liveCheck(image: Buffer): Promise<{ code: number | null; output: 
     "/og-image.png": image,
     "/manifest.webmanifest": '{"name":"Word Isles"}',
   };
-  server = createServer((request, response) => {
+  const site = createServer((request, response) => {
     const body = pages[new URL(request.url ?? "/", "http://localhost").pathname];
     response.writeHead(body === undefined ? 404 : 200).end(body);
   });
-  await new Promise<void>((ready) => server!.listen(0, "127.0.0.1", ready));
-  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  server = site;
+  await new Promise<void>((ready) => site.listen(0, "127.0.0.1", ready));
+  const base = `http://127.0.0.1:${(site.address() as AddressInfo).port}`;
   const child = spawn("bash", ["scripts/live-check.sh", base], { env: { ...process.env, LIVE_CHECK_TRIES: "1" } });
   let output = "";
   child.stdout.on("data", (chunk) => (output += chunk));
