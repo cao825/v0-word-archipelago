@@ -9,6 +9,7 @@ import ShareResults from "./share-results"
 import { useSelector, useDispatch } from "react-redux"
 import type { RootState } from "@/lib/store"
 import { resetGameAfterReview } from "@/lib/slices/gameSlice"
+import { formatCountdown, msUntilNextPuzzle } from "@/lib/utils/puzzleClock"
 
 interface GameOverModalProps {
   score: number
@@ -27,13 +28,7 @@ export default function GameOverModal({
   onShare,
   puzzleDate = new Date().toISOString(),
 }: GameOverModalProps) {
-  const [timeRemaining, setTimeRemaining] = useState<{
-    minutes: string
-    seconds: string
-  }>({
-    minutes: "00",
-    seconds: "00",
-  })
+  const [msRemaining, setMsRemaining] = useState(msUntilNextPuzzle)
 
   const [isVisible, setIsVisible] = useState(false)
   const [showScoreSubmission, setShowScoreSubmission] = useState(false)
@@ -58,32 +53,10 @@ export default function GameOverModal({
     return () => clearTimeout(timer)
   }, [])
 
-  // Calculate time until next puzzle
+  // Count down to the next puzzle. Nothing reloads at zero: that would throw away
+  // the results and any initials being typed. "Play Again" loads the new puzzle.
   useEffect(() => {
-    const calculateTimeRemaining = () => {
-      const now = new Date()
-      const nextHour = new Date(now)
-      nextHour.setHours(now.getHours() + 1, 0, 0, 0)
-
-      const diffMs = nextHour.getTime() - now.getTime()
-      const diffMinutes = Math.floor(diffMs / 60000)
-      const diffSeconds = Math.floor((diffMs % 60000) / 1000)
-
-      setTimeRemaining({
-        minutes: String(diffMinutes).padStart(2, "0"),
-        seconds: String(diffSeconds).padStart(2, "0"),
-      })
-
-      // Don't reload at zero: that would throw away the results and any initials
-      // being typed. "Play Again" loads the new puzzle.
-    }
-
-    // Calculate immediately
-    calculateTimeRemaining()
-
-    // Update every second
-    const interval = setInterval(calculateTimeRemaining, 1000)
-
+    const interval = setInterval(() => setMsRemaining(msUntilNextPuzzle()), 1000)
     return () => clearInterval(interval)
   }, [])
 
@@ -194,7 +167,7 @@ export default function GameOverModal({
                 <div className="flex items-center justify-center gap-2 text-white text-sm">
                   <Clock size={14} className="text-amber-400" />
                   <p>
-                    Next puzzle in {timeRemaining.minutes}:{timeRemaining.seconds}
+                    Next puzzle in {formatCountdown(msRemaining)}
                   </p>
                 </div>
               </div>
