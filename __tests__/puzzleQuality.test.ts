@@ -56,7 +56,7 @@ describe("every hourly puzzle", () => {
     }
 
     expect(problems).toEqual([])
-  })
+  }, 30_000) // About 3 s alone; allow for a busy CI machine.
 
   it("is the same for everyone who opens the same hour", () => {
     expect(createPuzzle("2027-01-01-09")).toEqual(createPuzzle("2027-01-01-09"))
