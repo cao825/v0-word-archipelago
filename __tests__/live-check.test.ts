@@ -39,5 +39,6 @@ it("a share image that is cut short fails the live check", async () => {
   // It answers 200 with the right first bytes, and the transfer ends cleanly without the image's end marker.
   const { code, output } = await liveCheck(IMAGE.subarray(0, 40));
   expect(output).toContain("FAILED: share image");
+  expect(output).toMatch(/wrong content \(.*40 bytes\)/);
   expect(code).toBe(1);
 });
