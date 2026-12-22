@@ -71,10 +71,12 @@ routes (`app/api/leaderboard`) backed by Upstash Redis.
 
 Branch from latest `main` → PR → checks → **auto-merge on green**. `main` is
 protected: required checks are `verify` (tsc+test+lint), `Analyze
-(javascript-typescript)` (CodeQL), `Vercel`, and `Semgrep arch-invariants` (purity
-gate); `enforce_admins` is false (admin escape hatch); auto-merge is on and
+(javascript-typescript)` (CodeQL), `Vercel`, `Semgrep arch-invariants` (purity
+gate) and `E2E` (Playwright against the production build); `enforce_admins` is false (admin escape hatch); auto-merge is on and
 **claude-review** drives it (reviews, fixes-to-green, then `gh pr merge --squash
 --auto`). Claude Code **never pushes to `main`** and never bypasses branch protection
-— let the pipeline merge. (A PR editing only `.github/workflows/claude-review.yml` is
+— let the pipeline merge. Dependabot's minor and patch
+updates queue themselves (`dependabot-auto-merge.yml`); a major update waits for a
+person. (A PR editing only `.github/workflows/claude-review.yml` is
 skipped by `paths-ignore` → manual-merge; other workflow PRs auto-merge — `.github/**`
 is NOT in the action's untrusted-restore list.)
