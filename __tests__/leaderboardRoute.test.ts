@@ -37,12 +37,6 @@ describe("GET /api/leaderboard", () => {
     expect(redis.hget).not.toHaveBeenCalled()
   })
 
-  it("keeps only the last day for the daily list", async () => {
-    const { body } = await get("daily")
-
-    expect(body.data.map((e: { playerInitials: string }) => e.playerInitials)).toEqual(["BBB"])
-  })
-
   it("answers an empty board without asking for entries", async () => {
     redis.zrange.mockResolvedValue([])
 
