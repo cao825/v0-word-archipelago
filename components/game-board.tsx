@@ -19,7 +19,7 @@ import {
 import { useGameTimer } from "@/lib/hooks/use-game-timer"
 import { usePuzzleChecker } from "@/lib/hooks/use-puzzle-checker"
 import { useViewport } from "@/lib/hooks/use-viewport"
-import { BONUS_WORD_MIN_LENGTH, COMBO_BONUS_THRESHOLD } from "@/lib/constants"
+import { BONUS_WORD_MIN_LENGTH, COMBO_BONUS_THRESHOLD, ISLAND_SELECTED_MESSAGE } from "@/lib/constants"
 import { Activity } from "react"
 
 import IslandButtons from "./island-buttons"
@@ -405,7 +405,7 @@ export default function GameBoard() {
 
       {/* The board gives its feedback in pictures, so say it as well */}
       <div aria-live="polite" className="sr-only">
-        <p>{gameActive && message !== "Island selected!" && message}</p>
+        <p>{gameActive && message !== ISLAND_SELECTED_MESSAGE && message}</p>
         <p>{gameActive && currentWord.split("").join(" ")}</p>
       </div>
 
