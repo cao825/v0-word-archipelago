@@ -29,9 +29,12 @@ check() {
   failed=1
 }
 
+# is_image: a whole PNG or JPEG, from its first bytes to its end marker, so an empty or cut file fails
+is_image() { local hex; hex="$(od -An -v -tx1 | tr -d ' \n')"; [[ "$hex" =~ ^89504e470d0a1a0a.*49454e44ae426082$ || "$hex" =~ ^ffd8ff.*ffd9$ ]]; }
+
 check "home page" "/" grep -q "Word Isles"
 check "leaderboard API" "/api/leaderboard?timeframe=all" jq -e '.data | type == "array"'
-check "share image" "/og-image.png" grep -qa "PNG"
+check "share image" "/og-image.png" is_image
 check "app manifest" "/manifest.webmanifest" jq -e '.name'
 
 exit "$failed"
