@@ -18,17 +18,17 @@ describe("when the hour changes", () => {
   // The reducer's initial state is built at import time, on the real clock, so
   // start a round to put it on the 14:00 puzzle.
   const startRoundBeforeTheHour = () => {
-    jest.setSystemTime(BEFORE)
+    vi.setSystemTime(BEFORE)
     const state = gameReducer(undefined, startGame())
     return { ...state, foundWords: ["tea"], score: 30 }
   }
 
-  beforeEach(() => jest.useFakeTimers())
-  afterEach(() => jest.useRealTimers())
+  beforeEach(() => vi.useFakeTimers())
+  afterEach(() => vi.useRealTimers())
 
   it("keeps the board, objectives, words and score during a round", () => {
     const playing = startRoundBeforeTheHour()
-    jest.setSystemTime(AFTER)
+    vi.setSystemTime(AFTER)
 
     const state = gameReducer(playing, checkForNewPuzzle())
 
@@ -38,7 +38,7 @@ describe("when the hour changes", () => {
   it("keeps the results on screen after time runs out", () => {
     const finished = gameReducer({ ...startRoundBeforeTheHour(), timeLeft: 1 }, tickTimer())
     expect(finished.gameOver).toBe(true)
-    jest.setSystemTime(AFTER)
+    vi.setSystemTime(AFTER)
 
     const state = gameReducer(finished, checkForNewPuzzle())
 
@@ -47,7 +47,7 @@ describe("when the hour changes", () => {
 
   it("loads the new puzzle when the player leaves the results", () => {
     const finished = gameReducer(startRoundBeforeTheHour(), endGame())
-    jest.setSystemTime(AFTER)
+    vi.setSystemTime(AFTER)
 
     const state = gameReducer(finished, resetGameAfterReview())
 
@@ -60,7 +60,7 @@ describe("when the hour changes", () => {
   it("loads the new puzzle straight away when nobody is playing", () => {
     const waiting = gameReducer(gameReducer(startRoundBeforeTheHour(), endGame()), resetGameAfterReview())
     expect(waiting.gameTimestamp).toBe("2026-12-22-14")
-    jest.setSystemTime(AFTER)
+    vi.setSystemTime(AFTER)
 
     const state = gameReducer(waiting, checkForNewPuzzle())
 
