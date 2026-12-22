@@ -14,8 +14,7 @@ OBSERVED (ran it / read disk) unless marked INFERRED.
 ## A. Stack + architecture
 
 **Stack:** Next.js **16.2.9** (App Router) · React **19.2.7** · Redux Toolkit ·
-TypeScript (strict, build-enforced) · **pnpm 10.34.4** · Tailwind **v4** · Jest via
-`next/jest`. Deployed to **Vercel**. Leaderboard persists to **Upstash Redis**.
+TypeScript (strict, build-enforced) · **pnpm 10.34.4** · Tailwind **v4** · Vitest. Deployed to **Vercel**. Leaderboard persists to **Upstash Redis**.
 
 **Layered architecture (the load-bearing split):**
 - `lib/services/` + `lib/slices/` — **pure TypeScript**, no React, no DOM. Reducers
@@ -42,7 +41,7 @@ This is a **turn-based Redux + DOM** game: no `<canvas>`, no WebGL, no
 - **TypeScript:** `tsc --noEmit` = **0**. `next build` runs the type pass
   (`ignoreBuildErrors` removed in #18) → a type regression fails the build + Vercel.
 - **Tests:** `pnpm test` = **90/90, deterministic** across runs (#36 de-flaked the
-  time/seed coupling). jest via `next/jest` (SWC transform).
+  time/seed coupling). Vitest.
 - **Lint:** `pnpm lint` → `eslint` (flat `eslint.config.mjs`; `next lint` removed in
   Next 16). **0 errors / 0 warnings** (#22 set up, #34 triaged the 26 findings to 0).
 - **Build:** `next build` succeeds; Vercel green on main HEAD.

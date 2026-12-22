@@ -254,7 +254,7 @@ describe("Objective System", () => {
 
     test("generates exactly 3 unique objectives", () => {
       const mockIslands = createMockIslands(6)
-      const mockSeed = jest.fn().mockReturnValue(0.5)
+      const mockSeed = vi.fn().mockReturnValue(0.5)
       const objectives = generateObjectives(mockSeed, mockIslands)
 
       expect(objectives.length).toBe(3)
@@ -267,7 +267,7 @@ describe("Objective System", () => {
 
     test("handles islands with no letters", () => {
       const invalidIslands = Array(5).fill({ id: "1", position: { x: 0, y: 0 }, size: 40, connections: [] })
-      const mockSeed = jest.fn().mockReturnValue(0.5)
+      const mockSeed = vi.fn().mockReturnValue(0.5)
       const objectives = generateObjectives(mockSeed, invalidIslands)
 
       // Should still generate 3 objectives with fallbacks
@@ -279,7 +279,7 @@ describe("Objective System", () => {
       const seedValues = [0.1, 0.1, 0.5, 0.5, 0.9, 0.9] // Force some duplicate types
       let seedIndex = 0
 
-      const mockSeed = jest.fn().mockImplementation(() => {
+      const mockSeed = vi.fn().mockImplementation(() => {
         const value = seedValues[seedIndex]
         seedIndex = (seedIndex + 1) % seedValues.length
         return value
@@ -303,7 +303,7 @@ describe("Objective System", () => {
         { id: "3", letter: "s", position: { x: 0, y: 0 }, size: 40, connections: [] },
       ]
 
-      const mockSeed = jest
+      const mockSeed = vi
         .fn()
         .mockReturnValueOnce(0) // 1: select "length" — floor(0*4)=0 of [length,startsWith,endsWith,contains]
         .mockReturnValueOnce(0) // 2: length parameter -> 3

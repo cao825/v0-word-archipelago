@@ -3,7 +3,7 @@ import { seedRandom } from "../lib/utils/seedRandom"
 
 describe("Island Generator", () => {
   // Mock seed function that returns predictable values
-  const mockSeed = jest
+  const mockSeed = vi
     .fn()
     .mockReturnValueOnce(0.5) // For number of islands
     .mockReturnValueOnce(0.3) // For x position

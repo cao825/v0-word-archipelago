@@ -1,7 +1,7 @@
 import { defineConfig, devices } from "@playwright/test"
 
 /**
- * Playwright E2E — SEPARATE from `pnpm test` (jest unit, 90/90). Run via
+ * Playwright E2E — SEPARATE from `pnpm test` (Vitest unit tests). Run via
  * `pnpm test:e2e`. Boots the BUILT production app (`pnpm build && pnpm start`) and
  * drives the real DOM (this is a DOM/Redux word game — the island board is a
  * <canvas>, so tile selection is deferred to PR-B; PR-A covers the DOM chrome:

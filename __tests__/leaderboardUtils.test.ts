@@ -13,14 +13,14 @@ import {
 const localStorageMock = (() => {
   let store: Record<string, string> = {}
   return {
-    getItem: jest.fn((key: string) => store[key] || null),
-    setItem: jest.fn((key: string, value: string) => {
+    getItem: vi.fn((key: string) => store[key] || null),
+    setItem: vi.fn((key: string, value: string) => {
       store[key] = value
     }),
-    removeItem: jest.fn((key: string) => {
+    removeItem: vi.fn((key: string) => {
       delete store[key]
     }),
-    clear: jest.fn(() => {
+    clear: vi.fn(() => {
       store = {}
     }),
     getAllKeys: () => Object.keys(store),
@@ -32,17 +32,17 @@ Object.defineProperty(window, "localStorage", { value: localStorageMock })
 describe("Leaderboard Utils", () => {
   beforeEach(() => {
     localStorageMock.clear()
-    jest.clearAllMocks()
+    vi.clearAllMocks()
     // jsdom does not provide fetch. addLeaderboardEntry/getLeaderboardEntries
     // call it; without this, fetch() throws synchronously and the function
     // reports failure. A rejecting mock mirrors "API unavailable" — the code
     // still writes locally and returns success, and the rejection is caught.
-    global.fetch = jest.fn().mockRejectedValue(new Error("no network (test)")) as unknown as typeof fetch
+    global.fetch = vi.fn().mockRejectedValue(new Error("no network (test)")) as unknown as typeof fetch
   })
 
   afterEach(() => {
     // Safety net: ensure no test leaves fake timers enabled for the next one.
-    jest.useRealTimers()
+    vi.useRealTimers()
   })
 
   describe("getLeaderboardEntries", () => {
@@ -183,8 +183,8 @@ describe("Leaderboard Utils", () => {
       // Pin the clock to a fixed mid-hour instant. Without this the test is
       // flaky: in the first 10 minutes of any real hour the "10 minutes ago"
       // entry falls into the PREVIOUS hour and is excluded, flipping the count.
-      jest.useFakeTimers()
-      jest.setSystemTime(new Date("2024-01-01T10:30:00Z"))
+      vi.useFakeTimers()
+      vi.setSystemTime(new Date("2024-01-01T10:30:00Z"))
 
       const now = Date.now()
       const hourAgo = now - 60 * 60 * 1000
