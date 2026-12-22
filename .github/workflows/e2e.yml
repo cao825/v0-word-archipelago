@@ -1,7 +1,7 @@
 name: E2E (Playwright)
 
 # Playwright end-to-end smoke — SEPARATE from the CI lint/test/build gates and from
-# claude-review auto-merge (which only runs `pnpm test` = jest). NON-BLOCKING: this is
+# claude-review auto-merge (which only runs `pnpm test` = Vitest). NON-BLOCKING: this is
 # NOT in branch-protection required checks (the 4 required are verify / Analyze /
 # Vercel / Semgrep arch-invariants). e2e can be flakier than unit tests, so it proves
 # itself stable here first; promote to required in a follow-up only if warranted.

@@ -8,7 +8,7 @@ import { test, expect } from "@playwright/test"
 // These assertions encode the leaderboard-hardening fixes (PR after #59): R1 score
 // bound + integer-only, R3 strict initials (reject, don't truncate), R2 rate limit.
 test.describe("leaderboard API contract", () => {
-  // (the non-object "Invalid request body" branch is covered by the jest unit test;
+  // (the non-object "Invalid request body" branch is covered by the Vitest unit test;
   // sending a bare non-JSON body via the HTTP client is client-dependent.)
   test("POST missing player_initials is rejected (400)", async ({ request }) => {
     const res = await request.post("/api/leaderboard", { data: { foo: "bar" } })
