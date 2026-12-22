@@ -4,7 +4,7 @@ import type React from "react"
 import { useState, useEffect, useRef } from "react"
 import { Trophy, Check } from "lucide-react"
 import LeaderboardDisplay from "./leaderboard-display"
-import { addLeaderboardEntry } from "@/lib/utils/leaderboardUtils"
+import { formatInitials, submitLeaderboardEntry, type SubmissionResult } from "@/lib/utils/leaderboardUtils"
 
 interface ScoreSubmissionProps {
   score: number
@@ -28,7 +28,7 @@ export default function ScoreSubmission({
   const [initials, setInitials] = useState(playerInitials)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState("")
-  const [showSuccess, setShowSuccess] = useState(false)
+  const [result, setResult] = useState<SubmissionResult | null>(null)
   const [showLeaderboard, setShowLeaderboard] = useState(false)
   const [submittedInitials, setSubmittedInitials] = useState("")
   const inputRef = useRef<HTMLInputElement>(null)
@@ -58,11 +58,10 @@ export default function ScoreSubmission({
     setError("")
 
     try {
-      // Submit directly to leaderboard using the utility function
-      const formattedInitials = initials.toUpperCase().trim().substring(0, 3)
+      // The same three letters that are stored, so the player's row is highlighted
+      const formattedInitials = formatInitials(initials)
 
-      // Create the leaderboard entry
-      const success = addLeaderboardEntry({
+      const submission = await submitLeaderboardEntry({
         playerInitials: formattedInitials,
         score,
         wordsFound,
@@ -70,30 +69,15 @@ export default function ScoreSubmission({
         timestamp: Date.now(),
       })
 
-      if (!success) {
+      if (submission === "rejected") {
         throw new Error("Failed to submit score")
       }
 
-      // Also submit using the global function for backward compatibility
-      if (typeof window !== "undefined" && window.submitLeaderboardScore) {
-        window.submitLeaderboardScore(formattedInitials, score, wordsFound, objectivesCompleted)
-      }
-
-      // Store the submitted initials to highlight in leaderboard
       setSubmittedInitials(formattedInitials)
+      setResult(submission)
 
-      // Show success message
-      setShowSuccess(true)
-
-      // Short delay before showing leaderboard
-      setTimeout(() => {
-        setShowLeaderboard(true)
-
-        // Force refresh the leaderboard
-        if (window.refreshLeaderboardDisplay) {
-          window.refreshLeaderboardDisplay()
-        }
-      }, 1200)
+      // Leave time to read the result before showing the leaderboard
+      setTimeout(() => setShowLeaderboard(true), submission === "shared" ? 1200 : 3000)
     } catch (error) {
       console.error("Error submitting score:", error)
       setError("Failed to submit score. Please try again.")
@@ -119,13 +103,21 @@ export default function ScoreSubmission({
 
   return (
     <div className="text-center">
-      {showSuccess ? (
+      {result ? (
         <div className="flex flex-col items-center justify-center py-6 animate-fadeIn">
           <div className="w-16 h-16 rounded-full bg-green-500/20 flex items-center justify-center mb-4">
             <Check className="w-8 h-8 text-green-400" />
           </div>
-          <h2 className="text-xl font-bold text-white mb-1">Score Submitted!</h2>
-          <p className="text-slate-300">Your score has been added to the leaderboard</p>
+          <div role="status">
+            <h2 className="text-xl font-bold text-white mb-1">
+              {result === "shared" ? "Score Submitted!" : "Saved on this device"}
+            </h2>
+            <p className="text-slate-300">
+              {result === "shared"
+                ? "Your score has been added to the leaderboard"
+                : "It couldn't be added to the shared leaderboard, so other players can't see it."}
+            </p>
+          </div>
         </div>
       ) : (
         <>
@@ -135,9 +127,9 @@ export default function ScoreSubmission({
             </div>
           </div>
 
-          <h2 className="text-xl font-bold text-white mb-1">New High Score!</h2>
+          <h2 className="text-xl font-bold text-white mb-1">Save Your Score</h2>
           <p className="text-slate-300 mb-4">
-            Your score of <span className="text-amber-400 font-bold">{score}</span> qualifies for the leaderboard
+            Add your score of <span className="text-amber-400 font-bold">{score}</span> to the leaderboard
           </p>
 
           <form onSubmit={handleSubmit} className="space-y-4">

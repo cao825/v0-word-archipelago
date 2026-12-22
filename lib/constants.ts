@@ -40,6 +40,8 @@ export const MAX_LEADERBOARD_ENTRIES = 1000
 export const LEADERBOARD_DISPLAY_LIMIT = 10
 /** Cooldown between leaderboard submissions, in milliseconds (client-side UX hint). */
 export const LEADERBOARD_SUBMISSION_COOLDOWN_MS = 5000
+/** How long the game waits for the shared leaderboard before treating it as down, in milliseconds. */
+export const LEADERBOARD_REQUEST_TIMEOUT_MS = 8000
 /**
  * Server-side maximum accepted score. A generous ceiling that rejects only the absurd:
  * a loose theoretical best game (120s, up to ~60 words, a 16-island word = 160 base,
