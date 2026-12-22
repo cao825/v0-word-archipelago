@@ -137,6 +137,9 @@ export default function GameBoard() {
 
   // Keyboard handlers
   const handleKeyDown = useEffectEvent((e: KeyboardEvent) => {
+    // Enter and Escape belong to a focused control or an open dialog first
+    if (e.target instanceof Element && e.target.closest("button, a, input, [role=dialog]")) return
+
     if (e.key === "Enter" && selectedIslands.length > 0) {
       dispatch(submitWord())
     } else if (e.key === "Escape") {

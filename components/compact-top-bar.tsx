@@ -195,18 +195,20 @@ export default function CompactTopBar({
             </div>
 
             {/* Center controls - evenly spaced */}
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-1 shrink-0">
               {/* Objectives button with properly positioned badge */}
               <div className="relative">
                 <button
                   onClick={onShowObjectives}
-                  className={`flex items-center justify-center h-8 w-8 rounded-full ${themeColors.button} transition-colors duration-200`}
+                  className={`flex items-center justify-center h-10 w-10 rounded-full ${themeColors.button} transition-colors duration-200`}
                   title="Objectives"
+                  aria-label={`Objectives, ${completedObjectivesFromStore} of ${totalObjectives} done`}
                 >
                   <Target size={16} className="text-white/80" />
                 </button>
                 <span
-                  className={`absolute -top-1 -right-1 ${themeColors.badge} text-[10px] font-medium rounded-full h-4 min-w-4 px-1 flex items-center justify-center`}
+                  aria-hidden="true"
+                  className={`pointer-events-none absolute -top-1 -right-1 ${themeColors.badge} text-[10px] font-medium rounded-full h-4 min-w-4 px-1 flex items-center justify-center`}
                 >
                   {completedObjectivesFromStore}/{totalObjectives}
                 </span>
@@ -216,13 +218,15 @@ export default function CompactTopBar({
               <div className="relative">
                 <button
                   onClick={onShowFoundWords}
-                  className={`flex items-center justify-center h-8 w-8 rounded-full ${themeColors.button} transition-colors duration-200`}
+                  className={`flex items-center justify-center h-10 w-10 rounded-full ${themeColors.button} transition-colors duration-200`}
                   title="Found Words"
+                  aria-label={`Found words, ${foundWordsCount}`}
                 >
                   <BookOpen size={16} className="text-white/80" />
                 </button>
                 <span
-                  className={`absolute -top-1 -right-1 ${themeColors.badge} text-[10px] font-medium rounded-full h-4 min-w-4 px-1 flex items-center justify-center`}
+                  aria-hidden="true"
+                  className={`pointer-events-none absolute -top-1 -right-1 ${themeColors.badge} text-[10px] font-medium rounded-full h-4 min-w-4 px-1 flex items-center justify-center`}
                 >
                   {foundWordsCount}
                 </span>
@@ -231,8 +235,9 @@ export default function CompactTopBar({
               {/* Share button */}
               <button
                 onClick={onShowShareModal}
-                className={`flex items-center justify-center h-8 w-8 rounded-full ${themeColors.button} transition-colors duration-200`}
+                className={`flex items-center justify-center h-10 w-10 rounded-full ${themeColors.button} transition-colors duration-200`}
                 title="Share Results"
+                aria-label="Share results"
               >
                 <Share2 size={16} className="text-white/80" />
               </button>
@@ -240,8 +245,9 @@ export default function CompactTopBar({
               {/* Reset button */}
               <button
                 onClick={onResetGame}
-                className={`flex items-center justify-center h-8 w-8 rounded-full ${themeColors.button} transition-colors duration-200`}
+                className={`flex items-center justify-center h-10 w-10 rounded-full ${themeColors.button} transition-colors duration-200`}
                 title="Reset Game"
+                aria-label="Reset game"
               >
                 <RotateCcw size={16} className="text-white/80" />
               </button>
@@ -249,15 +255,16 @@ export default function CompactTopBar({
               {/* Settings button */}
               <button
                 onClick={onOpenSettings}
-                className={`flex items-center justify-center h-8 w-8 rounded-full ${themeColors.button} transition-colors duration-200`}
+                className={`flex items-center justify-center h-10 w-10 rounded-full ${themeColors.button} transition-colors duration-200`}
                 title="Settings"
+                aria-label="Settings"
               >
                 <Settings size={16} className="text-white/80" />
               </button>
             </div>
 
             {/* Time display */}
-            <div className="flex items-center shrink-0">
+            <div role="timer" aria-label="Time left" className="flex items-center shrink-0">
               <Clock size={14} className="text-white/60 mr-1.5" />
               <span className="text-white text-base font-medium tabular-nums tracking-tight">
                 {formatTime(timeLeft)}
