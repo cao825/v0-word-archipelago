@@ -13,7 +13,7 @@ import {
   formatTimestampWithDate,
   type LeaderboardEntry,
 } from "@/lib/utils/leaderboardUtils"
-import { currentPuzzleStart } from "@/lib/utils/puzzleClock"
+import { currentPuzzleStart, HOUR_MS } from "@/lib/utils/puzzleClock"
 import { Loader2 } from "lucide-react"
 
 interface LeaderboardDisplayProps {
@@ -157,7 +157,7 @@ export default function LeaderboardDisplay({ highlightInitials }: LeaderboardDis
   }, [highlightInitials])
 
   // The puzzle's hour on the player's own clock
-  const formattedHourDisplay = `${formatTimestamp(puzzleStart)} - ${formatTimestamp(puzzleStart + 60 * 60 * 1000)}`
+  const formattedHourDisplay = `${formatTimestamp(puzzleStart)} - ${formatTimestamp(puzzleStart + HOUR_MS)}`
 
   // Memoize the renderLeaderboard function to avoid recreating it on every render
   const renderLeaderboard = useCallback(

@@ -3,7 +3,7 @@
  * puzzles follow UTC, never the player's own time zone.
  */
 
-const HOUR_MS = 60 * 60 * 1000
+export const HOUR_MS = 60 * 60 * 1000
 
 /** When the current hourly puzzle started, in epoch milliseconds. */
 export function currentPuzzleStart(now: number = Date.now()): number {
