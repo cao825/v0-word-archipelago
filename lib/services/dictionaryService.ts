@@ -1,7 +1,6 @@
 // Dictionary Service - Handles word validation and dictionary operations
 // Uses comprehensive English dictionary (275,000+ words)
 import words from "an-array-of-english-words"
-import { Trie } from "./trie"
 import { canFormWord, getWordDifficulty } from "./word-utils"
 import { applyValidationRules, validationRules } from "./validation-rules"
 
@@ -13,17 +12,30 @@ const dictionarySet = new Set(
   words.filter((word) => word.length >= MIN_WORD_LENGTH).map((word) => word.toLowerCase())
 )
 
-// Initialize the trie with all dictionary words
-const dictionaryTrie = new Trie()
-dictionarySet.forEach((word) => dictionaryTrie.insert(word))
-
 // Also keep 2-letter words available for potential future use or special rules
 const twoLetterWords = new Set(
   words.filter((word) => word.length === 2).map((word) => word.toLowerCase())
 )
 
-// Export the dictionary as an array for compatibility with existing code
+// The same words in alphabetical order, which hasWordStartingWith depends on.
+// The package ships them sorted; a test fails if that ever changes.
 const dictionary = Array.from(dictionarySet)
+
+/**
+ * Whether any dictionary word starts with these lowercase letters.
+ *
+ * A binary search needs no index, so nothing has to be built while the page loads.
+ */
+export function hasWordStartingWith(prefix: string): boolean {
+  let low = 0
+  let high = dictionary.length
+  while (low < high) {
+    const middle = (low + high) >>> 1
+    if (dictionary[middle] < prefix) low = middle + 1
+    else high = middle
+  }
+  return low < dictionary.length && dictionary[low].startsWith(prefix)
+}
 
 /**
  * Validate if a word is valid according to game rules
@@ -54,8 +66,7 @@ export function couldBeValidWord(prefix: string): boolean {
   // Apply prefix validation rules
   if (!validationRules.qRequiresU(lowerPrefix)) return false
 
-  // Check trie for prefix
-  return dictionaryTrie.startsWith(lowerPrefix)
+  return hasWordStartingWith(lowerPrefix)
 }
 
 /**
@@ -81,4 +92,4 @@ export function isValidTwoLetterWord(word: string): boolean {
   return twoLetterWords.has(word.toLowerCase())
 }
 
-export { dictionary, dictionarySet, dictionaryTrie, getWordDifficulty }
+export { dictionary, dictionarySet, getWordDifficulty }
