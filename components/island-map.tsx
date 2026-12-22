@@ -888,6 +888,8 @@ export default function IslandMap({
           ref={canvasRef}
           width={600}
           height={600}
+          role="img"
+          aria-label={`A map of ${islands.length} linked letter islands`}
           onClick={handleCanvasClick}
           className="w-full h-full cursor-pointer"
         />

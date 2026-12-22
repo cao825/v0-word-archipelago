@@ -63,3 +63,6 @@ export const MAX_LEADERBOARD_COUNTER = 1000
 export const LEADERBOARD_RATE_LIMIT = 10
 /** Rate-limit window (seconds) for {@link LEADERBOARD_RATE_LIMIT}. */
 export const LEADERBOARD_RATE_WINDOW_SECONDS = 60
+
+/** Shown when an island is picked. Not announced, because the spelled word already is. */
+export const ISLAND_SELECTED_MESSAGE = "Island selected!"

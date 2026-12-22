@@ -12,6 +12,7 @@ import {
   COMBO_BONUS_RATE,
   OBJECTIVE_COMPLETION_BONUS,
   BONUS_WORD_MIN_LENGTH,
+  ISLAND_SELECTED_MESSAGE,
 } from "../constants"
 
 export interface Island {
@@ -192,7 +193,7 @@ export const gameSlice = createSlice({
         }
 
         state.selectedIslands.push(islandId)
-        state.message = "Island selected!"
+        state.message = ISLAND_SELECTED_MESSAGE
       } else {
         // Islands must be connected - always enforce this rule
         state.message = "Islands must be connected!"

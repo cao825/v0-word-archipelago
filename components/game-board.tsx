@@ -19,9 +19,10 @@ import {
 import { useGameTimer } from "@/lib/hooks/use-game-timer"
 import { usePuzzleChecker } from "@/lib/hooks/use-puzzle-checker"
 import { useViewport } from "@/lib/hooks/use-viewport"
-import { BONUS_WORD_MIN_LENGTH, COMBO_BONUS_THRESHOLD } from "@/lib/constants"
+import { BONUS_WORD_MIN_LENGTH, COMBO_BONUS_THRESHOLD, ISLAND_SELECTED_MESSAGE } from "@/lib/constants"
 import { Activity } from "react"
 
+import IslandButtons from "./island-buttons"
 import IslandMap from "./island-map"
 import ObjectivesList from "./objectives-list"
 import FoundWordsList from "./found-words-list"
@@ -66,6 +67,7 @@ export default function GameBoard() {
   const successfulSubmission = useAppSelector((state) => state.game.successfulSubmission)
   const comboCount = useAppSelector((state) => state.game.comboCount)
   const puzzleDate = useAppSelector((state) => state.game.gameTimestamp)
+  const message = useAppSelector((state) => state.game.message)
   const puzzleMode = useAppSelector((state) => state.game.puzzleMode)
   const pointsAnimation = useAppSelector((state) => state.game.pointsAnimation)
   const bonusWords = useAppSelector((state) => state.game.bonusWords || [])
@@ -137,10 +139,11 @@ export default function GameBoard() {
 
   // Keyboard handlers
   const handleKeyDown = useEffectEvent((e: KeyboardEvent) => {
-    // Enter and Escape belong to a focused control or an open dialog first
-    if (e.target instanceof Element && e.target.closest("button, a, input, [role=dialog]")) return
+    const target = e.target instanceof Element ? e.target : null
+    // An open dialog handles its own keys
+    if (target?.closest("[role=dialog]")) return
 
-    if (e.key === "Enter" && selectedIslands.length > 0) {
+    if (e.key === "Enter" && selectedIslands.length > 0 && !target?.closest("button, a, input")) {
       dispatch(submitWord())
     } else if (e.key === "Escape") {
       dispatch(resetSelection())
@@ -400,6 +403,12 @@ export default function GameBoard() {
         />
       )}
 
+      {/* The board gives its feedback in pictures, so say it as well */}
+      <div aria-live="polite" className="sr-only">
+        <p>{gameActive && message !== ISLAND_SELECTED_MESSAGE && message}</p>
+        <p>{gameActive && currentWord.split("").join(" ")}</p>
+      </div>
+
       <div className="flex flex-col transition-all duration-300">
         {!gameActive && !gameOver && (
           <div className="mb-4">
@@ -430,6 +439,14 @@ export default function GameBoard() {
               onInvalidIslandClick={handleInvalidIslandClick}
               gameActive={gameActive || gameOver}
             />
+            {gameActive && (
+              <IslandButtons
+                islands={islands}
+                selectedIslands={selectedIslands}
+                onPick={handleIslandClick}
+                onSubmit={handleSubmitWord}
+              />
+            )}
           </div>
         </div>
 
