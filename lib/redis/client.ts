@@ -15,6 +15,9 @@ export interface LeaderboardRecord {
   timestamp: string
 }
 
-// Redis key prefixes
-export const LEADERBOARD_KEY = "leaderboard" // Sorted set for all-time scores
-export const LEADERBOARD_DATA_KEY = "leaderboard:data" // Hash for entry metadata
+// Preview deployments share the production database, so they get their own keys.
+// Without this, a score saved while testing a preview appears on the live site.
+const keyPrefix = process.env.VERCEL_ENV === "preview" ? "preview:" : ""
+
+export const LEADERBOARD_KEY = `${keyPrefix}leaderboard` // Sorted set for all-time scores
+export const LEADERBOARD_DATA_KEY = `${keyPrefix}leaderboard:data` // Hash for entry metadata
