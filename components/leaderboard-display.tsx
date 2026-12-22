@@ -218,7 +218,7 @@ export default function LeaderboardDisplay({ highlightInitials }: LeaderboardDis
               <div
                 key={`${entry.playerInitials}-${entry.timestamp}-${index}`}
                 className={`bg-sky-900 rounded-md p-1.5 flex items-center border w-full ${
-                  isHighlighted ? "border-amber-400 shadow-lg shadow-amber-400/20 animate-pulse" : "border-sky-700"
+                  isHighlighted ? "border-amber-400 shadow-lg shadow-amber-400/20 motion-safe:animate-pulse" : "border-sky-700"
                 }`}
                 ref={
                   isHighlighted && !initialScrollCompletedRef.current[tabKey]

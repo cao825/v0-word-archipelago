@@ -6,6 +6,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { X } from "lucide-react"
+import { useDialogFocus } from "@/lib/hooks/use-dialog-focus"
 import type { GameTheme } from "@/lib/slices/gameSlice"
 
 interface MobileSettingsSheetProps {
@@ -19,6 +20,19 @@ export default function MobileSettingsSheet({ isOpen, onClose, currentTheme, onS
   const sheetRef = useRef<HTMLDivElement>(null)
   const [audioEnabled, setAudioEnabled] = useState(false)
   const [ambientEnabled, setAmbientEnabled] = useState(false)
+
+  useDialogFocus(sheetRef, isOpen)
+
+  // Close on Escape
+  useEffect(() => {
+    if (!isOpen) return
+
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose()
+    }
+    document.addEventListener("keydown", handleEscape)
+    return () => document.removeEventListener("keydown", handleEscape)
+  }, [isOpen, onClose])
 
   // Close when clicking outside
   useEffect(() => {
@@ -82,18 +96,23 @@ export default function MobileSettingsSheet({ isOpen, onClose, currentTheme, onS
           {/* Sheet */}
           <motion.div
             ref={sheetRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Settings"
+            tabIndex={-1}
             initial={{ y: "100%" }}
             animate={{ y: 0 }}
             exit={{ y: "100%" }}
             transition={{ type: "spring", damping: 25, stiffness: 300 }}
-            className="fixed bottom-0 left-0 right-0 bg-sky-800 rounded-t-xl z-50 shadow-xl"
+            className="fixed bottom-0 left-0 right-0 bg-sky-800 rounded-t-xl z-50 shadow-xl outline-none"
           >
             <div className="p-4 max-h-[80vh] overflow-y-auto">
               <div className="flex justify-between items-center mb-4">
                 <h2 className="text-xl font-bold text-white">Settings</h2>
                 <button
                   onClick={onClose}
-                  className="w-8 h-8 flex items-center justify-center rounded-full bg-sky-700 text-white"
+                  aria-label="Close"
+                  className="w-10 h-10 flex items-center justify-center rounded-full bg-sky-700 text-white"
                 >
                   <X size={18} />
                 </button>

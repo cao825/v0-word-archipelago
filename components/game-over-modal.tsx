@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useMemo } from "react"
+import { useState, useEffect, useMemo, useRef } from "react"
 import { Trophy, Clock, ArrowLeft } from "lucide-react"
 import type { Objective } from "@/lib/slices/gameSlice"
 import { motion, AnimatePresence } from "framer-motion"
@@ -10,6 +10,7 @@ import DailyResult from "./daily-result"
 import { useSelector, useDispatch } from "react-redux"
 import type { RootState } from "@/lib/store"
 import { resetGameAfterReview } from "@/lib/slices/gameSlice"
+import { useDialogFocus } from "@/lib/hooks/use-dialog-focus"
 import { formatCountdown, msUntilNextPuzzle, type PuzzleMode } from "@/lib/utils/puzzleClock"
 
 interface GameOverModalProps {
@@ -39,6 +40,10 @@ export default function GameOverModal({
   const [showShareResults, setShowShareResults] = useState(false)
 
   const dispatch = useDispatch()
+
+  // This is only mounted for real, with effects, while the results are on screen
+  const dialogRef = useRef<HTMLDivElement>(null)
+  useDialogFocus(dialogRef, true)
 
   // Get the completed objectives directly from the Redux store to ensure accuracy
   const completedObjectives = useSelector((state: RootState) => state.game.completedObjectives)
@@ -116,7 +121,14 @@ export default function GameOverModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+    <div
+      ref={dialogRef}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Round results"
+      tabIndex={-1}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 outline-none"
+    >
       <AnimatePresence mode="wait">
         <motion.div
           key={showShareResults ? "share" : showScoreSubmission && !scoreSubmitted ? "submit" : "results"}

@@ -32,6 +32,7 @@ export default function FloatingGameControls({ onStartGame, onResetGame, gameAct
           onClick={onResetGame}
           className="h-10 w-10 rounded-full bg-slate-800/80 border border-slate-700 text-white hover:bg-slate-700 shadow-md flex items-center justify-center"
           title="Reset Game"
+          aria-label="Reset game"
         >
           <RotateCcw size={16} />
         </button>

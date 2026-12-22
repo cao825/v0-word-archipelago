@@ -5,6 +5,7 @@ import { useRef, useEffect, useState, useMemo, useCallback } from "react"
 import type { Island } from "../lib/slices/gameSlice"
 import type { GameTheme } from "../lib/slices/gameSlice"
 import { useSpring, animated } from "@react-spring/web"
+import { useReducedMotion } from "framer-motion"
 import { useDispatch, useSelector } from "react-redux"
 import { clearInvalidIslandSelection } from "../lib/slices/gameSlice"
 import type { RootState } from "@/lib/store"
@@ -47,14 +48,13 @@ export default function IslandMap({
   const containerRef = useRef<HTMLDivElement>(null)
   const [scale, setScale] = useState(1)
   const [time, setTime] = useState(0)
+  const reduceMotion = useReducedMotion()
   const animationFrameRef = useRef<number | null>(null)
   const [lastClickedIsland, setLastClickedIsland] = useState<string | null>(null)
   const [lastTapTime, setLastTapTime] = useState(0)
   const [lastTapIsland, setLastTapIsland] = useState<string | null>(null)
   const [isMobile, setIsMobile] = useState(false)
   const [hasShaken, setHasShaken] = useState(false)
-  // Fix: Don't destructure useRef, it's not an iterable
-  const renderedRef = useRef(false)
   const dispatch = useDispatch()
 
   // Get the invalid island selection from Redux store
@@ -134,9 +134,10 @@ export default function IslandMap({
     config: { tension: 400, friction: 8 }, // Snappier animation
   })
 
-  // Animation timer for water movement - optimized with requestAnimationFrame
+  // Animation timer for water movement - optimized with requestAnimationFrame.
+  // Without it the board still redraws whenever something changes.
   useEffect(() => {
-    if (typeof window !== "undefined") {
+    if (typeof window !== "undefined" && !reduceMotion) {
       let lastTime = 0
       const animate = (timestamp: number) => {
         if (timestamp - lastTime > 100) {
@@ -155,7 +156,7 @@ export default function IslandMap({
         }
       }
     }
-  }, [])
+  }, [reduceMotion])
 
   // Generate and memoize island shapes so they don't change on re-render
   const islandShapes = useMemo(() => {
@@ -232,16 +233,12 @@ export default function IslandMap({
   // Resize canvas to fit container - optimized with useCallback
   const resizeCanvas = useCallback(() => {
     const container = containerRef.current
-    const canvas = canvasRef.current
-    if (!container || !canvas) return
+    if (!container) return
 
     const { width, height } = container.getBoundingClientRect()
 
-    // Set canvas size to match container while maintaining aspect ratio
-    canvas.width = 600
-    canvas.height = 600
-
-    // Calculate scale for click handling
+    // Calculate scale for click handling. The canvas itself stays 600 by 600:
+    // setting its size, even to the same value, would wipe the board.
     const scaleX = width / 600
     const scaleY = height / 600
     setScale(Math.min(scaleX, scaleY))
@@ -367,12 +364,6 @@ export default function IslandMap({
 
     const ctx = canvas.getContext("2d")
     if (!ctx) return
-
-    // Skip first render to avoid unnecessary work
-    if (!renderedRef.current) {
-      renderedRef.current = true
-      return
-    }
 
     // Clear canvas
     ctx.clearRect(0, 0, canvas.width, canvas.height)
