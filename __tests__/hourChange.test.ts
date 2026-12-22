@@ -10,8 +10,8 @@ import gameReducer, {
 // who is mid-round, or reading their results, when it does. They use the real
 // generators so "the board" is the board the player sees.
 describe("when the hour changes", () => {
-  const BEFORE = new Date(2026, 11, 22, 14, 59, 0)
-  const AFTER = new Date(2026, 11, 22, 15, 0, 5)
+  const BEFORE = new Date(Date.UTC(2026, 11, 22, 14, 59, 0))
+  const AFTER = new Date(Date.UTC(2026, 11, 22, 15, 0, 5))
 
   const letters = (state: ReturnType<typeof gameReducer>) => state.islands.map((i) => i.letter).join("")
 

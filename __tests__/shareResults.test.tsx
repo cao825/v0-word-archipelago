@@ -63,9 +63,10 @@ describe("ShareResults", () => {
 })
 
 describe("formatPuzzleDate", () => {
-  it("names the hour, because the puzzle changes hourly", () => {
-    // Some ICU versions put a narrow no-break space before PM.
-    expect(formatPuzzleDate("2026-12-22-15").replace(/\s/g, " ")).toBe("Dec 22, 2026, 3 PM")
+  it("names the hour on the player's own clock", () => {
+    const local = new Date("2026-12-22T15:00:00Z").toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })
+
+    expect(formatPuzzleDate("2026-12-22-15")).toContain(local)
   })
 
   it("shows nothing for a timestamp it can't read", () => {

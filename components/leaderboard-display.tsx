@@ -2,7 +2,7 @@
 
 import type React from "react"
 
-import { useState, useEffect, useCallback, useMemo, useRef } from "react"
+import { useState, useEffect, useCallback, useRef } from "react"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import {
   getHourlyLeaderboard,
@@ -13,7 +13,7 @@ import {
   formatTimestampWithDate,
   type LeaderboardEntry,
 } from "@/lib/utils/leaderboardUtils"
-import { getCurrentHourTimestamp } from "@/lib/slices/gameSlice"
+import { currentPuzzleStart, HOUR_MS } from "@/lib/utils/puzzleClock"
 import { Loader2 } from "lucide-react"
 
 interface LeaderboardDisplayProps {
@@ -26,7 +26,7 @@ export default function LeaderboardDisplay({ highlightInitials }: LeaderboardDis
   const [dailyLeaderboard, setDailyLeaderboard] = useState<LeaderboardEntry[]>(getDailyLeaderboard)
   const [allTimeLeaderboard, setAllTimeLeaderboard] = useState<LeaderboardEntry[]>(getAllTimeLeaderboard)
   const [lastRefreshed, setLastRefreshed] = useState<Date>(new Date())
-  const [currentHour, setCurrentHour] = useState<string>(getCurrentHourTimestamp())
+  const [puzzleStart, setPuzzleStart] = useState<number>(() => currentPuzzleStart())
   const [activeTab, setActiveTab] = useState<string>("hourly")
   const [isLoading, setIsLoading] = useState<boolean>(true)
   const [isShared, setIsShared] = useState<boolean>(true)
@@ -60,7 +60,7 @@ export default function LeaderboardDisplay({ highlightInitials }: LeaderboardDis
     setAllTimeLeaderboard(allTime.entries)
     setIsShared(hourly.shared && daily.shared && allTime.shared)
     setLastRefreshed(new Date())
-    setCurrentHour(getCurrentHourTimestamp())
+    setPuzzleStart(currentPuzzleStart())
     initialScrollCompletedRef.current = { hourly: false, daily: false, alltime: false }
     setIsLoading(false)
   }, [])
@@ -156,15 +156,8 @@ export default function LeaderboardDisplay({ highlightInitials }: LeaderboardDis
     }
   }, [highlightInitials])
 
-  // Memoize the formatted hour display to avoid recalculating on every render
-  const formattedHourDisplay = useMemo(() => {
-    const parts = currentHour.split("-")
-    if (parts.length >= 4) {
-      const hour = Number.parseInt(parts[3])
-      return `${hour}:00 - ${(hour + 1) % 24}:00`
-    }
-    return "Current Hour"
-  }, [currentHour])
+  // The puzzle's hour on the player's own clock
+  const formattedHourDisplay = `${formatTimestamp(puzzleStart)} - ${formatTimestamp(puzzleStart + HOUR_MS)}`
 
   // Memoize the renderLeaderboard function to avoid recreating it on every render
   const renderLeaderboard = useCallback(

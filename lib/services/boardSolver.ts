@@ -1,5 +1,5 @@
 import type { Island } from "../slices/gameSlice"
-import { dictionaryTrie, validateWord } from "./dictionaryService"
+import { hasWordStartingWith, validateWord } from "./dictionaryService"
 
 /**
  * Every word the game would accept on this board: each island used at most
@@ -15,7 +15,7 @@ export function findBoardWords(islands: Island[]): string[] {
 
   const visit = (island: Island, prefix: string): void => {
     const word = prefix + (island.letter ?? "").toLowerCase()
-    if (word === prefix || !dictionaryTrie.startsWith(word)) return
+    if (word === prefix || !hasWordStartingWith(word)) return
     if (validateWord(word)) words.add(word)
 
     visited.add(island.id)
