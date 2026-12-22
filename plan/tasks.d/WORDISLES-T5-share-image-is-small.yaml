@@ -1,0 +1,28 @@
+- id: WORDISLES-T5
+  title: "share image: og-image.png is under 300 KB at the same size"
+  repo: v0-word-archipelago
+  type: implement
+  status: queued
+  attempts: 0
+  origin: operator
+  verify: auto
+  priority: 1
+  files:
+    - public/og-image.png
+    - __tests__/shareImage.test.ts
+  design: |
+    public/og-image.png is 898 KB. Some chat apps drop a large preview image.
+    Re-encode it with a 256-colour palette at its current width and height, with sharp (already installed through next)
+    in a one-off command. Keep the file name and format: app/layout.tsx and scripts/live-check.sh name it.
+    Look at the result beside the original before you commit it. If the palette shows visible bands, use dithering.
+    The test reads the PNG header and size with node:fs, and never decodes the image.
+    INVARIANT same-name-and-format: the file is still a PNG at public/og-image.png.
+  acceptance:
+    - claim: "The file is under 300 KB."
+      proof: "unit test: WORDISLES-T5 the share image is under 300 KB"
+    - claim: "invariant:same-name-and-format the file is still a PNG of the same width and height."
+      kind: guard
+      proof: "unit test: WORDISLES-T5 the share image is a PNG at its current width and height"
+  rationale: |
+    Gap: the image is many times larger than a preview needs.
+    Settled by lookup: who reads the file? -> app/layout.tsx metadata and the hourly live check (scripts/live-check.sh).
