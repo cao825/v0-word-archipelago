@@ -1,5 +1,5 @@
 import { hasAtLeastNVowels, checkWordAgainstObjective, generateObjectives, type Objective } from "../lib/utils/objectiveGenerator"
-import { describe, it, expect } from "@jest/globals"
+import { describe, it, expect } from "vitest"
 
 describe("Objective Generator", () => {
   describe("hasAtLeastNVowels", () => {

@@ -10,8 +10,8 @@ import gameReducer, {
 } from "../lib/slices/gameSlice"
 
 // Mock the dependencies
-jest.mock("../lib/utils/islandGenerator", () => ({
-  generateIslands: jest.fn(() => [
+vi.mock("../lib/utils/islandGenerator", () => ({
+  generateIslands: vi.fn(() => [
     {
       id: "island-0",
       letter: "A",
@@ -36,8 +36,8 @@ jest.mock("../lib/utils/islandGenerator", () => ({
   ]),
 }))
 
-jest.mock("../lib/utils/objectiveGenerator", () => ({
-  generateObjectives: jest.fn(() => [
+vi.mock("../lib/utils/objectiveGenerator", () => ({
+  generateObjectives: vi.fn(() => [
     {
       id: "objective-0",
       type: "length",
@@ -46,7 +46,7 @@ jest.mock("../lib/utils/objectiveGenerator", () => ({
       completed: false,
     },
   ]),
-  checkObjectives: jest.fn((word, objectives, completedObjectives) => {
+  checkObjectives: vi.fn((word, objectives, completedObjectives) => {
     if (word === "ate" && objectives[0].type === "length" && objectives[0].parameter === 3) {
       return ["objective-0"]
     }
@@ -54,8 +54,8 @@ jest.mock("../lib/utils/objectiveGenerator", () => ({
   }),
 }))
 
-jest.mock("../lib/services/dictionaryService", () => ({
-  validateWord: jest.fn((word) => {
+vi.mock("../lib/services/dictionaryService", () => ({
+  validateWord: vi.fn((word) => {
     // Simple mock dictionary for testing
     const validWords = ["at", "ate", "tea"]
     return validWords.includes(word.toLowerCase())
