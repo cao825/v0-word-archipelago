@@ -32,6 +32,10 @@ export const MIN_ISLAND_DISTANCE = 85
 export const MULTIPLIER_CHANCE = 0.2
 /** Probability (of multiplier islands) that the multiplier is 3x rather than 2x. */
 export const TRIPLE_MULTIPLIER_CHANCE = 0.05
+/** Fewest words a board may contain; a board with fewer is generated again. */
+export const MIN_BOARD_WORDS = 20
+/** How many boards to try before accepting one below {@link MIN_BOARD_WORDS}. */
+export const MAX_BOARD_ATTEMPTS = 20
 
 // --- Leaderboard ---
 /** Max entries kept in the local leaderboard fallback. */
@@ -40,6 +44,12 @@ export const MAX_LEADERBOARD_ENTRIES = 1000
 export const LEADERBOARD_DISPLAY_LIMIT = 10
 /** Cooldown between leaderboard submissions, in milliseconds (client-side UX hint). */
 export const LEADERBOARD_SUBMISSION_COOLDOWN_MS = 5000
+/** How long the game waits for the shared leaderboard before treating it as down, in milliseconds. */
+export const LEADERBOARD_REQUEST_TIMEOUT_MS = 8000
+/** Delay before showing the leaderboard after a successful shared submission, in milliseconds. */
+export const SHARED_RESULT_DELAY_MS = 1200
+/** Delay before showing the leaderboard after a device-only save, in milliseconds. */
+export const DEVICE_RESULT_DELAY_MS = 3000
 /**
  * Server-side maximum accepted score. A generous ceiling that rejects only the absurd:
  * a loose theoretical best game (120s, up to ~60 words, a 16-island word = 160 base,
