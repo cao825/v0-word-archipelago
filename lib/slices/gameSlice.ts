@@ -82,24 +82,25 @@ const getCurrentHourTimestamp = (): string => {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}-${String(now.getHours()).padStart(2, "0")}`
 }
 
+// Build the board and its objectives for one hour. Same timestamp, same puzzle.
+const createPuzzle = (timestamp: string): { islands: Island[]; objectives: Objective[] } => {
+  const seed = seedRandom(timestamp)
+  const islands = generateIslands(seed)
+  return { islands, objectives: generateObjectives(seed, islands) }
+}
+
 const hourlyTimestamp = getCurrentHourTimestamp()
-const seed = seedRandom(hourlyTimestamp)
-
-// Generate islands first
-const initialIslands = generateIslands(seed)
-
-// Make sure initialIslands is an array before passing to generateObjectives
-const initialObjectives = Array.isArray(initialIslands) ? generateObjectives(seed, initialIslands) : []
+const initialPuzzle = createPuzzle(hourlyTimestamp)
 
 const initialState: GameState = {
-  islands: initialIslands || [],
+  islands: initialPuzzle.islands,
   selectedIslands: [],
   foundWords: [],
   score: 0,
   timeLeft: GAME_DURATION_SECONDS,
   gameActive: false,
   gameOver: false, // Initialize as false
-  objectives: initialObjectives,
+  objectives: initialPuzzle.objectives,
   completedObjectives: [],
   message: "Select islands to form words!",
   gameTimestamp: hourlyTimestamp,
@@ -138,6 +139,19 @@ const initialState: GameState = {
   bonusWords: [],
   // Track if the game should preserve the final state
   preserveFinalState: false,
+}
+
+// Swap in the current hour's puzzle if the board is from an earlier hour.
+// Returns true when the puzzle changed.
+const loadCurrentPuzzle = (state: GameState): boolean => {
+  const currentHourTimestamp = getCurrentHourTimestamp()
+  if (currentHourTimestamp === state.gameTimestamp) return false
+
+  const puzzle = createPuzzle(currentHourTimestamp)
+  state.islands = puzzle.islands
+  state.objectives = puzzle.objectives
+  state.gameTimestamp = currentHourTimestamp
+  return true
 }
 
 export const gameSlice = createSlice({
@@ -380,24 +394,8 @@ export const gameSlice = createSlice({
     },
 
     startGame: (state) => {
-      // Check if it's a new hour
-      const currentHourTimestamp = getCurrentHourTimestamp()
-
-      if (currentHourTimestamp !== state.gameTimestamp) {
-        // It's a new hour, reset everything with new seed
-        const newSeed = seedRandom(currentHourTimestamp)
-        const newIslands = generateIslands(newSeed)
-        state.islands = newIslands || []
-
-        // Make sure islands is an array before generating objectives
-        if (Array.isArray(newIslands)) {
-          state.objectives = generateObjectives(newSeed, newIslands)
-        } else {
-          state.objectives = []
-          console.error("Failed to generate islands for new game")
-        }
-
-        state.gameTimestamp = currentHourTimestamp
+      // A round always starts on the current hour's puzzle
+      if (loadCurrentPuzzle(state)) {
         state.foundWords = []
         state.score = 0
       }
@@ -473,6 +471,8 @@ export const gameSlice = createSlice({
     // Add a new action to explicitly reset the game after viewing the final state
     resetGameAfterReview: (state) => {
       // Force reset regardless of preserveFinalState
+      // The hour may have changed while the player read the results
+      loadCurrentPuzzle(state)
       state.selectedIslands = []
       state.foundWords = []
       state.score = 0
@@ -516,39 +516,18 @@ export const gameSlice = createSlice({
     },
 
     checkForNewPuzzle: (state) => {
-      const currentHourTimestamp = getCurrentHourTimestamp()
+      // Never touch the board, score or found words during a round or while the
+      // results are on screen. The next start or reset loads the new puzzle.
+      if (state.gameActive || state.gameOver) return
 
-      if (currentHourTimestamp !== state.gameTimestamp) {
-        // It's a new hour, reset everything with new seed
-        const newSeed = seedRandom(currentHourTimestamp)
-        const newIslands = generateIslands(newSeed)
-        state.islands = newIslands || []
-
-        // Make sure islands is an array before generating objectives
-        if (Array.isArray(newIslands)) {
-          state.objectives = generateObjectives(newSeed, newIslands)
-        } else {
-          state.objectives = []
-          console.error("Failed to generate islands for new puzzle")
-        }
-
-        state.gameTimestamp = currentHourTimestamp
-
-        // Only reset game progress if the game is not active
-        if (!state.gameActive) {
-          state.foundWords = []
-          state.score = 0
-          state.selectedIslands = []
-          state.completedObjectives = []
-          state.message = "New puzzle available! Press Start to play."
-          state.allObjectivesCompleted = false // Reset the all objectives completed flag
-          state.bonusWords = [] // Reset bonus words
-        } else {
-          // If game is active, show a message but don't interrupt gameplay
-          state.message = "A new puzzle is available after this game!"
-        }
-
-        // Force a refresh of the UI by toggling a state
+      if (loadCurrentPuzzle(state)) {
+        state.foundWords = []
+        state.score = 0
+        state.selectedIslands = []
+        state.completedObjectives = []
+        state.message = "New puzzle available! Press Start to play."
+        state.allObjectivesCompleted = false
+        state.bonusWords = []
         state.invalidSubmission = false
         state.duplicateSubmission = false
         state.successfulSubmission = false

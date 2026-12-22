@@ -1,4 +1,5 @@
 import type { Island } from "../slices/gameSlice"
+import { findBoardWords } from "../services/boardSolver"
 import {
   MIN_ISLANDS,
   ISLAND_COUNT_VARIANCE,
@@ -6,6 +7,8 @@ import {
   MIN_ISLAND_DISTANCE,
   MULTIPLIER_CHANCE,
   TRIPLE_MULTIPLIER_CHANCE,
+  MIN_BOARD_WORDS,
+  MAX_BOARD_ATTEMPTS,
 } from "../constants"
 
 // Letters with their frequencies (roughly based on English letter frequency)
@@ -46,7 +49,20 @@ Object.entries(letterFrequencies).forEach(([letter, frequency]) => {
   }
 })
 
+/**
+ * Generate the board for a seed. Some letter mixes (no vowels, say) leave almost
+ * nothing to find, so keep drawing from the same seed until the board has enough
+ * words. The attempt cap stops a low-entropy seed from looping forever.
+ */
 export function generateIslands(seed: () => number): Island[] {
+  let islands = drawBoard(seed)
+  for (let attempt = 1; attempt < MAX_BOARD_ATTEMPTS && findBoardWords(islands).length < MIN_BOARD_WORDS; attempt++) {
+    islands = drawBoard(seed)
+  }
+  return islands
+}
+
+function drawBoard(seed: () => number): Island[] {
   // Determine number of islands (12-16)
   const numIslands = Math.floor(seed() * ISLAND_COUNT_VARIANCE) + MIN_ISLANDS
 

@@ -74,11 +74,8 @@ export default function GameOverModal({
         seconds: String(diffSeconds).padStart(2, "0"),
       })
 
-      // Check if we've reached the next hour (countdown reached zero)
-      if (diffMinutes === 0 && diffSeconds === 0) {
-        // Refresh the page to get the new puzzle
-        window.location.reload()
-      }
+      // Don't reload at zero: that would throw away the results and any initials
+      // being typed. "Play Again" loads the new puzzle.
     }
 
     // Calculate immediately

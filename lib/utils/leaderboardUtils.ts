@@ -3,6 +3,7 @@ import {
   MAX_LEADERBOARD_ENTRIES,
   LEADERBOARD_DISPLAY_LIMIT,
   LEADERBOARD_SUBMISSION_COOLDOWN_MS,
+  LEADERBOARD_REQUEST_TIMEOUT_MS,
 } from "../constants"
 
 export interface LeaderboardEntry {
@@ -103,13 +104,11 @@ export function formatInitials(input: string): string {
   return upperCase.substring(0, 3)
 }
 
-// Add a new entry to the leaderboard
+// Save a score on this device. Returns false if the score is invalid or too soon.
 export function addLeaderboardEntry(entry: LeaderboardEntry): boolean {
   if (typeof window === "undefined") return false
 
   try {
-    console.log("Adding leaderboard entry:", entry)
-
     if (!entry || typeof entry.score !== "number" || entry.score <= 0) {
       console.error("Invalid leaderboard entry or score is 0 or negative")
       return false
@@ -138,45 +137,6 @@ export function addLeaderboardEntry(entry: LeaderboardEntry): boolean {
     const sortedEntries = entries.sort((a, b) => b.score - a.score).slice(0, MAX_LEADERBOARD_ENTRIES)
     localStorage.setItem(LEADERBOARD_STORAGE_KEY, JSON.stringify(sortedEntries))
 
-    // Submit to API
-    fetch("/api/leaderboard", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        player_initials: entry.playerInitials,
-        score: entry.score,
-        words_found: entry.wordsFound,
-        objectives_completed: entry.objectivesCompleted,
-        timestamp: new Date(entry.timestamp).toISOString(),
-      }),
-    })
-      .then((response) => {
-        if (!response.ok) {
-          throw new Error(`HTTP error! Status: ${response.status}`)
-        }
-        return response.json()
-      })
-      .then((data) => {
-        console.log("API response:", data)
-        if (data.success) {
-          console.log("Entry added via API successfully")
-
-          setTimeout(() => {
-            fetchLeaderboardEntries().then((entries) => {
-              localStorage.setItem(LEADERBOARD_STORAGE_KEY, JSON.stringify(entries))
-              if (window.refreshLeaderboardDisplay) {
-                window.refreshLeaderboardDisplay()
-              }
-            })
-          }, 1000)
-        }
-      })
-      .catch((error) => {
-        console.error("Error submitting via API:", error)
-      })
-
     return true
   } catch (error) {
     console.error("Error adding leaderboard entry:", error)
@@ -184,23 +144,66 @@ export function addLeaderboardEntry(entry: LeaderboardEntry): boolean {
   }
 }
 
-// Fetch hourly leaderboard
-export async function fetchHourlyLeaderboard(): Promise<LeaderboardEntry[]> {
+/** Where a submitted score ended up. */
+export type SubmissionResult = "shared" | "device" | "rejected"
+
+/**
+ * Save a score on this device, then send it to the shared leaderboard. Resolves
+ * only once the server has answered, so the caller can tell the player the truth.
+ */
+export async function submitLeaderboardEntry(entry: LeaderboardEntry): Promise<SubmissionResult> {
+  if (!addLeaderboardEntry(entry)) return "rejected"
+
   try {
-    const response = await fetch(`/api/leaderboard?timeframe=hourly`)
-    if (!response.ok) {
-      throw new Error(`HTTP error! Status: ${response.status}`)
-    }
-
-    const data = await response.json()
-    if (!data.data || !Array.isArray(data.data) || data.data.length === 0) {
-      return getHourlyLeaderboard()
-    }
-
-    return data.data
+    const response = await fetch("/api/leaderboard", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        player_initials: entry.playerInitials,
+        score: entry.score,
+        words_found: entry.wordsFound,
+        objectives_completed: entry.objectivesCompleted,
+        timestamp: new Date(entry.timestamp).toISOString(),
+      }),
+      signal: AbortSignal.timeout(LEADERBOARD_REQUEST_TIMEOUT_MS),
+    })
+    return response.ok ? "shared" : "device"
   } catch (error) {
-    console.error("Error in fetchHourlyLeaderboard:", error)
-    return getHourlyLeaderboard()
+    console.error("Shared leaderboard did not accept the score:", error)
+    return "device"
+  }
+}
+
+export type LeaderboardTimeframe = "hourly" | "daily" | "all"
+
+export interface LeaderboardView {
+  entries: LeaderboardEntry[]
+  /** False when the shared leaderboard can't be reached and `entries` are this device's own. */
+  shared: boolean
+}
+
+const localLeaderboards: Record<LeaderboardTimeframe, () => LeaderboardEntry[]> = {
+  hourly: getHourlyLeaderboard,
+  daily: getDailyLeaderboard,
+  all: getAllTimeLeaderboard,
+}
+
+/** Scores to show for one timeframe, falling back to this device's scores. */
+export async function loadLeaderboard(timeframe: LeaderboardTimeframe): Promise<LeaderboardView> {
+  const localEntries = localLeaderboards[timeframe]
+  try {
+    const response = await fetch(`/api/leaderboard?timeframe=${timeframe}`, {
+      signal: AbortSignal.timeout(LEADERBOARD_REQUEST_TIMEOUT_MS),
+    })
+    if (!response.ok) throw new Error(`HTTP error! Status: ${response.status}`)
+
+    const { data } = await response.json()
+    if (!Array.isArray(data)) throw new Error("Unexpected leaderboard response")
+
+    return { entries: data.length > 0 ? data : localEntries(), shared: true }
+  } catch (error) {
+    console.error(`Shared ${timeframe} leaderboard is unavailable:`, error)
+    return { entries: localEntries(), shared: false }
   }
 }
 
@@ -226,26 +229,6 @@ export function getHourlyLeaderboard(): LeaderboardEntry[] {
   }
 }
 
-// Fetch daily leaderboard
-export async function fetchDailyLeaderboard(): Promise<LeaderboardEntry[]> {
-  try {
-    const response = await fetch(`/api/leaderboard?timeframe=daily`)
-    if (!response.ok) {
-      throw new Error(`HTTP error! Status: ${response.status}`)
-    }
-
-    const data = await response.json()
-    if (!data.data || !Array.isArray(data.data) || data.data.length === 0) {
-      return getDailyLeaderboard()
-    }
-
-    return data.data
-  } catch (error) {
-    console.error("Error in fetchDailyLeaderboard:", error)
-    return getDailyLeaderboard()
-  }
-}
-
 // Get daily leaderboard from local storage
 export function getDailyLeaderboard(): LeaderboardEntry[] {
   try {
@@ -262,26 +245,6 @@ export function getDailyLeaderboard(): LeaderboardEntry[] {
   } catch (error) {
     console.error("Error getting daily leaderboard:", error)
     return []
-  }
-}
-
-// Fetch all-time leaderboard
-export async function fetchAllTimeLeaderboard(): Promise<LeaderboardEntry[]> {
-  try {
-    const response = await fetch(`/api/leaderboard?timeframe=all`)
-    if (!response.ok) {
-      throw new Error(`HTTP error! Status: ${response.status}`)
-    }
-
-    const data = await response.json()
-    if (!data.data || !Array.isArray(data.data) || data.data.length === 0) {
-      return getAllTimeLeaderboard()
-    }
-
-    return data.data
-  } catch (error) {
-    console.error("Error in fetchAllTimeLeaderboard:", error)
-    return getAllTimeLeaderboard()
   }
 }
 

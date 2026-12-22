@@ -57,20 +57,25 @@ export async function GET(request: Request) {
     const timeframe = searchParams.get("timeframe") || "all"
 
     // Get top scores from sorted set (highest first)
-    const topEntryIds = await redis.zrange(LEADERBOARD_KEY, 0, 99, { rev: true })
+    const topEntryIds = await redis.zrange<string[]>(LEADERBOARD_KEY, 0, 99, { rev: true })
 
     if (!topEntryIds || topEntryIds.length === 0) {
       return NextResponse.json({ data: [] })
     }
 
-    // Get all entry data from hash
+    // Read every entry in one command. One read per entry cost up to 100 commands
+    // a request, against a monthly command allowance.
+    const records = await redis.hmget<Record<string, LeaderboardRecord | string | null>>(
+      LEADERBOARD_DATA_KEY,
+      ...topEntryIds,
+    )
     const entries: LeaderboardEntry[] = []
 
     for (const entryId of topEntryIds) {
-      const entryData = await redis.hget(LEADERBOARD_DATA_KEY, entryId as string)
+      const entryData = records?.[entryId]
       if (entryData) {
         const record = typeof entryData === "string" ? JSON.parse(entryData) : entryData
-        const entry = recordToEntry({ ...record, id: entryId as string })
+        const entry = recordToEntry({ ...record, id: entryId })
 
         // Apply timeframe filters
         if (timeframe === "hourly") {
