@@ -8,14 +8,10 @@ import {
   getHourlyLeaderboard,
   getDailyLeaderboard,
   getAllTimeLeaderboard,
-  fetchHourlyLeaderboard,
-  fetchDailyLeaderboard,
-  fetchAllTimeLeaderboard,
+  loadLeaderboard,
   formatTimestamp,
   formatTimestampWithDate,
   type LeaderboardEntry,
-  addLeaderboardEntry,
-  formatInitials,
 } from "@/lib/utils/leaderboardUtils"
 import { getCurrentHourTimestamp } from "@/lib/slices/gameSlice"
 import { Loader2 } from "lucide-react"
@@ -25,19 +21,15 @@ interface LeaderboardDisplayProps {
 }
 
 export default function LeaderboardDisplay({ highlightInitials }: LeaderboardDisplayProps) {
-  const [hourlyLeaderboard, setHourlyLeaderboard] = useState<LeaderboardEntry[]>([])
-  const [dailyLeaderboard, setDailyLeaderboard] = useState<LeaderboardEntry[]>([])
-  const [allTimeLeaderboard, setAllTimeLeaderboard] = useState<LeaderboardEntry[]>([])
+  // Start with this device's scores; the shared ones replace them once loaded.
+  const [hourlyLeaderboard, setHourlyLeaderboard] = useState<LeaderboardEntry[]>(getHourlyLeaderboard)
+  const [dailyLeaderboard, setDailyLeaderboard] = useState<LeaderboardEntry[]>(getDailyLeaderboard)
+  const [allTimeLeaderboard, setAllTimeLeaderboard] = useState<LeaderboardEntry[]>(getAllTimeLeaderboard)
   const [lastRefreshed, setLastRefreshed] = useState<Date>(new Date())
   const [currentHour, setCurrentHour] = useState<string>(getCurrentHourTimestamp())
   const [activeTab, setActiveTab] = useState<string>("hourly")
   const [isLoading, setIsLoading] = useState<boolean>(true)
-  const [hourlyLoading, setHourlyLoading] = useState<boolean>(true)
-  const [dailyLoading, setDailyLoading] = useState<boolean>(true)
-  const [allTimeLoading, setAllTimeLoading] = useState<boolean>(true)
-  const [fetchError, setFetchError] = useState<string | null>(null)
-  const [retryCount, setRetryCount] = useState<number>(0)
-  const maxRetries = 3
+  const [isShared, setIsShared] = useState<boolean>(true)
 
   // Track if initial scroll has happened
   const initialScrollCompletedRef = useRef<{
@@ -55,117 +47,31 @@ export default function LeaderboardDisplay({ highlightInitials }: LeaderboardDis
   const dailyContainerRef = useRef<HTMLDivElement>(null)
   const allTimeContainerRef = useRef<HTMLDivElement>(null)
 
-  // Function to refresh leaderboard data with retry logic
-  const refreshLeaderboards = useCallback(async () => {
-    console.log("Refreshing leaderboards...")
+  // The 60-second interval below retries after a failure.
+  const loadLeaderboards = useCallback(async () => {
+    const [hourly, daily, allTime] = await Promise.all([
+      loadLeaderboard("hourly"),
+      loadLeaderboard("daily"),
+      loadLeaderboard("all"),
+    ])
+
+    setHourlyLeaderboard(hourly.entries)
+    setDailyLeaderboard(daily.entries)
+    setAllTimeLeaderboard(allTime.entries)
+    setIsShared(hourly.shared && daily.shared && allTime.shared)
+    setLastRefreshed(new Date())
+    setCurrentHour(getCurrentHourTimestamp())
+    initialScrollCompletedRef.current = { hourly: false, daily: false, alltime: false }
+    setIsLoading(false)
+  }, [])
+
+  const refreshLeaderboards = useCallback(() => {
     setIsLoading(true)
-    setHourlyLoading(true)
-    setDailyLoading(true)
-    setAllTimeLoading(true)
-    setFetchError(null)
-
-    try {
-      // Get initial data from local storage for immediate display
-      const localHourly = getHourlyLeaderboard()
-      const localDaily = getDailyLeaderboard()
-      const localAllTime = getAllTimeLeaderboard()
-
-      setHourlyLeaderboard(localHourly)
-      setDailyLeaderboard(localDaily)
-      setAllTimeLeaderboard(localAllTime)
-
-      // Then fetch fresh data from Supabase
-      try {
-        const hourly = await fetchHourlyLeaderboard()
-        if (hourly.length > 0) {
-          setHourlyLeaderboard(hourly)
-        }
-        setHourlyLoading(false)
-      } catch (error) {
-        console.error("Error fetching hourly leaderboard:", error)
-        setHourlyLoading(false)
-      }
-
-      try {
-        const daily = await fetchDailyLeaderboard()
-        if (daily.length > 0) {
-          setDailyLeaderboard(daily)
-        }
-        setDailyLoading(false)
-      } catch (error) {
-        console.error("Error fetching daily leaderboard:", error)
-        setDailyLoading(false)
-      }
-
-      try {
-        const allTime = await fetchAllTimeLeaderboard()
-        if (allTime.length > 0) {
-          setAllTimeLeaderboard(allTime)
-        }
-        setAllTimeLoading(false)
-      } catch (error) {
-        console.error("Error fetching all-time leaderboard:", error)
-        setAllTimeLoading(false)
-      }
-
-      setLastRefreshed(new Date())
-      setCurrentHour(getCurrentHourTimestamp())
-      setRetryCount(0) // Reset retry count on success
-
-      // Reset scroll flags when refreshing data
-      initialScrollCompletedRef.current = {
-        hourly: false,
-        daily: false,
-        alltime: false,
-      }
-    } catch (error) {
-      console.error("Error refreshing leaderboards:", error)
-
-      // Implement retry with exponential backoff
-      if (retryCount < maxRetries) {
-        const backoffTime = Math.pow(2, retryCount) * 1000 // Exponential backoff
-        console.log(`Retrying in ${backoffTime}ms (attempt ${retryCount + 1}/${maxRetries})`)
-
-        setTimeout(() => {
-          setRetryCount((prev) => prev + 1)
-          // eslint-disable-next-line react-hooks/immutability -- Intentional self-referential retry: the callback re-invokes itself on the exponential-backoff timer; `retryCount` in the deps array gives it a fresh identity each attempt.
-          refreshLeaderboards()
-        }, backoffTime)
-      } else {
-        setFetchError("Failed to load leaderboard data after multiple attempts. Please try again later.")
-      }
-    } finally {
-      setIsLoading(false)
-    }
-  }, [retryCount])
-
-  // Add a function to handle submitting a new score
-  const submitScore = useCallback(
-    (playerInitials: string, score: number, wordsFound: number, objectivesCompleted: number) => {
-      const entry: LeaderboardEntry = {
-        playerInitials: formatInitials(playerInitials),
-        score,
-        timestamp: Date.now(),
-        objectivesCompleted,
-        wordsFound,
-      }
-
-      const added = addLeaderboardEntry(entry)
-      if (added) {
-        refreshLeaderboards()
-        return true
-      }
-      return false
-    },
-    [refreshLeaderboards],
-  )
-
-  // Export the submitScore function so it can be used by other components
-  // eslint-disable-next-line react-hooks/immutability -- Intentional cross-component bridge: publishes the imperative handle on `window` so sibling components can trigger a submit without prop-drilling.
-  ;(window as any).submitLeaderboardScore = submitScore
+    loadLeaderboards()
+  }, [loadLeaderboards])
 
   // Export the refresh function so it can be called from elsewhere
-  // eslint-disable-next-line react-hooks/immutability -- Intentional cross-component bridge: publishes the imperative refresh handle on `window` (same pattern as submitLeaderboardScore above).
+  // eslint-disable-next-line react-hooks/immutability -- Intentional cross-component bridge: publishes the imperative refresh handle on `window` so other code can trigger a refresh without prop-drilling.
   ;(window as any).refreshLeaderboardDisplay = refreshLeaderboards
 
   // Reset scroll position when changing tabs
@@ -186,13 +92,14 @@ export default function LeaderboardDisplay({ highlightInitials }: LeaderboardDis
 
   useEffect(() => {
     // Load leaderboards initially
-    refreshLeaderboards()
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loadLeaderboards sets state only after its requests are awaited, never synchronously.
+    loadLeaderboards()
 
     // Refresh leaderboards every 60 seconds
     const refreshInterval = setInterval(refreshLeaderboards, 60000)
 
     return () => clearInterval(refreshInterval)
-  }, [refreshLeaderboards])
+  }, [loadLeaderboards, refreshLeaderboards])
 
   // Track if we've already set the initial tab
   const initialTabSetRef = useRef(false)
@@ -234,12 +141,8 @@ export default function LeaderboardDisplay({ highlightInitials }: LeaderboardDis
         setActiveTab("alltime")
       }
       initialTabSetRef.current = true
-    } else {
-      // If the entry is not found in any tab, force a refresh
-      console.log("Entry not found in any tab, forcing refresh...")
-      refreshLeaderboards()
     }
-  }, [highlightInitials, hourlyLeaderboard, dailyLeaderboard, allTimeLeaderboard, refreshLeaderboards])
+  }, [highlightInitials, hourlyLeaderboard, dailyLeaderboard, allTimeLeaderboard])
 
   // Reset the initialTabSetRef when highlightInitials changes
   useEffect(() => {
@@ -271,14 +174,6 @@ export default function LeaderboardDisplay({ highlightInitials }: LeaderboardDis
       containerRef: React.RefObject<HTMLDivElement | null>,
       tabKey: "hourly" | "daily" | "alltime",
     ) => {
-      if (fetchError) {
-        return (
-          <div className="flex items-center justify-center py-8 text-red-400 w-full">
-            <p>{fetchError}</p>
-          </div>
-        )
-      }
-
       if (isLoadingState && entries.length === 0) {
         return (
           <div className="flex items-center justify-center py-8 w-full">
@@ -394,11 +289,16 @@ export default function LeaderboardDisplay({ highlightInitials }: LeaderboardDis
         </div>
       )
     },
-    [highlightInitials, fetchError],
+    [highlightInitials],
   )
 
   return (
     <div className="w-full">
+      {!isShared && (
+        <p role="status" className="mb-2 rounded-md border border-amber-500/50 bg-amber-500/10 p-2 text-xs text-amber-200">
+          The shared leaderboard is unavailable right now. These are the scores saved on this device.
+        </p>
+      )}
       <Tabs defaultValue={activeTab} value={activeTab} onValueChange={handleTabChange} className="w-full">
         <TabsList className="grid grid-cols-3 bg-sky-900 w-full">
           <TabsTrigger value="hourly" className="data-[state=active]:bg-amber-600 data-[state=active]:text-white">
@@ -424,7 +324,7 @@ export default function LeaderboardDisplay({ highlightInitials }: LeaderboardDis
             </button>
           </div>
           {/* eslint-disable-next-line react-hooks/refs -- renderLeaderboard reads scroll refs to auto-center a freshly-highlighted entry; the ref access is gated by `initialScrollCompletedRef` and runs inside a callback ref, not to drive rendering. */}
-          {renderLeaderboard(hourlyLeaderboard, hourlyLoading, hourlyContainerRef, "hourly")}
+          {renderLeaderboard(hourlyLeaderboard, isLoading, hourlyContainerRef, "hourly")}
         </TabsContent>
         <TabsContent value="daily" className="mt-2 w-full">
           <div className="flex justify-between items-center mb-2 w-full">
@@ -439,7 +339,7 @@ export default function LeaderboardDisplay({ highlightInitials }: LeaderboardDis
             </button>
           </div>
           {/* eslint-disable-next-line react-hooks/refs -- renderLeaderboard reads scroll refs to auto-center a freshly-highlighted entry (see hourly tab above). */}
-          {renderLeaderboard(dailyLeaderboard, dailyLoading, dailyContainerRef, "daily")}
+          {renderLeaderboard(dailyLeaderboard, isLoading, dailyContainerRef, "daily")}
         </TabsContent>
         <TabsContent value="alltime" className="mt-2 h-full flex flex-col w-full">
           <div className="flex justify-between items-center mb-2 w-full">
@@ -454,7 +354,7 @@ export default function LeaderboardDisplay({ highlightInitials }: LeaderboardDis
             </button>
           </div>
           {/* eslint-disable-next-line react-hooks/refs -- renderLeaderboard reads scroll refs to auto-center a freshly-highlighted entry (see hourly tab above). */}
-          {renderLeaderboard(allTimeLeaderboard, allTimeLoading, allTimeContainerRef, "alltime")}
+          {renderLeaderboard(allTimeLeaderboard, isLoading, allTimeContainerRef, "alltime")}
         </TabsContent>
       </Tabs>
       <style jsx global>{`
