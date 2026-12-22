@@ -1,8 +1,9 @@
 import gameReducer, { selectIsland, submitWord, resetSelection } from "../lib/slices/gameSlice"
+import { validateWord } from "../lib/services/dictionaryService"
 
 // Mock the dependencies
-jest.mock("../lib/utils/islandGenerator", () => ({
-  generateIslands: jest.fn(() => [
+vi.mock("../lib/utils/islandGenerator", () => ({
+  generateIslands: vi.fn(() => [
     {
       id: "island-0",
       letter: "A",
@@ -27,13 +28,13 @@ jest.mock("../lib/utils/islandGenerator", () => ({
   ]),
 }))
 
-jest.mock("../lib/utils/objectiveGenerator", () => ({
-  generateObjectives: jest.fn(() => []),
-  checkObjectives: jest.fn(() => []),
+vi.mock("../lib/utils/objectiveGenerator", () => ({
+  generateObjectives: vi.fn(() => []),
+  checkObjectives: vi.fn(() => []),
 }))
 
-jest.mock("../lib/services/dictionaryService", () => ({
-  validateWord: jest.fn((word) => {
+vi.mock("../lib/services/dictionaryService", () => ({
+  validateWord: vi.fn((word) => {
     // Simple mock dictionary for testing
     const validWords = ["at", "ate", "tea"]
     return validWords.includes(word.toLowerCase())
@@ -69,8 +70,7 @@ describe("Combo Reset Tests", () => {
     const invalidWord = "xyz"
 
     // Mock the validateWord to return false for this specific test
-    const mockValidateWord = require("../lib/services/dictionaryService").validateWord
-    mockValidateWord.mockImplementationOnce(() => false)
+    vi.mocked(validateWord).mockImplementationOnce(() => false)
 
     // Submit the invalid word
     state = gameReducer(state, submitWord())

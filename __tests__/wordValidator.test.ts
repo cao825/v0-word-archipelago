@@ -2,8 +2,8 @@ import { validateWord } from "../lib/utils/wordValidator"
 import { validateWord as validateWordService } from "../lib/services/dictionaryService"
 
 // Mock the dictionary service
-jest.mock("../lib/services/dictionaryService", () => ({
-  validateWord: jest.fn((word) => {
+vi.mock("../lib/services/dictionaryService", () => ({
+  validateWord: vi.fn((word) => {
     // Simple mock dictionary for testing
     const validWords = ["at", "ate", "tea", "cat", "dog", "queen", "quick"]
     return validWords.includes(word.toLowerCase())

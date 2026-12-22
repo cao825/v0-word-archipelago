@@ -29,8 +29,8 @@ Part of the OleyArcade fleet — but a DOM/Redux web app, not a Three.js game (s
   `tsc` error fails `next build` and the deploy. Keep `npx tsc --noEmit` at 0.
 - **Lint is the ESLint CLI** (`pnpm lint` → `eslint`). `next lint` was removed in
   Next 16; config is `eslint.config.mjs` (flat).
-- **Tests pin behavior** (`pnpm test`, jest via next/jest). Green is 90/90 and
-  deterministic — keep it that way (no time/seed-coupled flakiness).
+- **Tests pin behavior** (`pnpm test`, Vitest over `__tests__/`). Every test passes and
+  is deterministic — keep it that way (no time/seed-coupled flakiness).
 - **Logic-layer purity is ENFORCED.** `lib/services/` + `lib/slices/` must not import
   React, touch the DOM/storage (`window`/`document`/`localStorage`/`sessionStorage`),
   or import the render layer (`components/`, `lib/hooks/`). The required **`Semgrep
