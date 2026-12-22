@@ -1,0 +1,35 @@
+- id: WORDISLES-T3
+  title: "results: Highest Points shows the word that scored the most"
+  repo: v0-word-archipelago
+  type: implement
+  status: queued
+  attempts: 0
+  origin: operator
+  verify: auto
+  risk: high # one change across the files that must agree (Rule 19)
+  priority: 1
+  files:
+    - lib/slices/gameSlice.ts
+    - components/game-over-modal.tsx
+    - components/game-board.tsx
+    - __tests__/bestWord.test.ts
+  design: |
+    The results screen sorts the found words by length for both "Longest Word" and "Highest Points", so it always shows
+    the same word twice. Multiplier islands and combos mean a shorter word can score more.
+    1. gameSlice keeps bestWord: { word, points } | null. When a found word scores more than the best so far, it takes its
+       place; a tie keeps the earlier word. points is the word's own score, with its multiplier and combo bonus and
+       without the bonus for a completed goal.
+    2. Every reducer that empties foundWords also sets bestWord to null.
+    3. The results screen shows bestWord under "Highest Points" with its points.
+    INVARIANT score-unchanged: no total score changes.
+  acceptance:
+    - claim: "A shorter word on a multiplier island beats a longer plain word."
+      proof: "unit test: WORDISLES-T3 a shorter word that scores more is the best word"
+    - claim: "A new round starts with no best word."
+      proof: "unit test: WORDISLES-T3 a new round clears the best word"
+    - claim: "invariant:score-unchanged the round's total is the same as before."
+      kind: guard
+      proof: "unit test: WORDISLES-T3 the total score does not change"
+  rationale: |
+    Gap: the results screen names the wrong word as the best one.
+    Settled by lookup: is a word's score kept anywhere today? -> no; foundWords is a string list (lib/slices/gameSlice.ts).

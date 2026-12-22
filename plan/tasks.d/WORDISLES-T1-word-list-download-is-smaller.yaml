@@ -1,0 +1,38 @@
+- id: WORDISLES-T1
+  title: "dictionary: the word list ships only playable words, in a compact file"
+  repo: v0-word-archipelago
+  type: implement
+  status: queued
+  attempts: 0
+  origin: operator
+  verify: auto
+  risk: high # one change across the files that must agree (Rule 19)
+  priority: 1
+  files:
+    - lib/services/dictionaryService.ts
+    - lib/services/playable-words.ts
+    - scripts/build-playable-words.mjs
+    - __tests__/dictionaryService.test.ts
+    - __tests__/playableWords.test.ts
+  design: |
+    The browser downloads the whole an-array-of-english-words list (about 756 KB compressed). A board has at most
+    16 islands (MIN_ISLANDS + ISLAND_COUNT_VARIANCE - 1 in lib/constants.ts) and a word uses each island once, so a
+    longer word can never be played.
+    1. scripts/build-playable-words.mjs reads the package, keeps words of 2 to 16 letters, sorts them, and writes
+       lib/services/playable-words.ts: one exported string in which each word stores the count of letters it shares with
+       the word before it, then the rest of its letters, plus a pure decode function. Running it twice writes the same bytes.
+    2. dictionaryService.ts decodes that string instead of importing the package. Its exports and signatures stay as they are.
+    3. The decoded list must equal the package's words of 2 to 16 letters, checked by a test that imports the package.
+    Do not change validation-rules.ts, trie.ts or any scoring.
+    INVARIANT validation-unchanged: every word of 3 to 16 letters is accepted or refused as before.
+  acceptance:
+    - claim: "The shipped list holds exactly the package's words of 2 to 16 letters."
+      proof: "unit test: WORDISLES-T1 the shipped list equals the package words a board can hold"
+    - claim: "The game no longer imports the full package."
+      proof: "grep-absent: an-array-of-english-words in lib/services/dictionaryService.ts"
+    - claim: "invariant:validation-unchanged a sample of words is accepted or refused as before."
+      kind: guard
+      proof: "unit test: WORDISLES-T1 words of 3 to 16 letters validate as they did before"
+  rationale: |
+    Gap: the word list is the largest part of the first load, and part of it can never be used.
+    Settled by lookup: how long can a word be? -> 16 letters: MIN_ISLANDS 12 plus ISLAND_COUNT_VARIANCE 5 minus 1 (lib/constants.ts).
