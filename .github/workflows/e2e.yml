@@ -1,10 +1,8 @@
 name: E2E (Playwright)
 
-# Playwright end-to-end smoke — SEPARATE from the CI lint/test/build gates and from
-# claude-review auto-merge (which only runs `pnpm test` = Vitest). NON-BLOCKING: this is
-# NOT in branch-protection required checks (the 4 required are verify / Analyze /
-# Vercel / Semgrep arch-invariants). e2e can be flakier than unit tests, so it proves
-# itself stable here first; promote to required in a follow-up only if warranted.
+# Playwright end-to-end smoke, separate from the unit gates in ci.yml. A REQUIRED check: Dependabot
+# updates merge by themselves, and this is the gate that sees a page that builds but does not run. It
+# passed all of its last 98 finished runs before it was made required.
 #
 # Boots the BUILT production app (playwright.config webServer: pnpm build && pnpm start)
 # and drives the real DOM (load/start flow, controls, score bar) + the leaderboard API
@@ -28,7 +26,7 @@ concurrency:
 
 jobs:
   e2e:
-    name: E2E (non-blocking)
+    name: E2E
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
