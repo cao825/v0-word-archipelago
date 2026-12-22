@@ -1,10 +1,12 @@
 "use client"
 
 import { useState, useRef, useEffect } from "react"
-import { Check, Copy, Link } from "lucide-react"
+import { Check, Copy, Link, Share2 } from "lucide-react"
 import html2canvas from "html2canvas"
 import { useSelector } from "react-redux"
 import type { RootState } from "@/lib/store"
+import { SITE_URL } from "@/lib/site-config"
+import { formatPuzzleDate } from "@/lib/utils/puzzleDate"
 
 interface ShareResultsProps {
   score: number
@@ -31,37 +33,9 @@ export default function ShareResults({
   // Use the value from the store instead of the prop
   const actualCompletedObjectives = completedObjectivesFromStore
 
-  // Format date for display with error handling
-  const formattedDate = (() => {
-    try {
-      const date = new Date(puzzleDate)
-      // Check if date is valid
-      if (isNaN(date.getTime())) {
-        // If invalid, use today's date as fallback
-        return new Date().toLocaleDateString("en-US", {
-          month: "short",
-          day: "numeric",
-          year: "numeric",
-        })
-      }
-      return date.toLocaleDateString("en-US", {
-        month: "short",
-        day: "numeric",
-        year: "numeric",
-      })
-    } catch (error) {
-      console.error("Error formatting date:", error)
-      // Return today's date as fallback
-      return new Date().toLocaleDateString("en-US", {
-        month: "short",
-        day: "numeric",
-        year: "numeric",
-      })
-    }
-  })()
+  const formattedDate = formatPuzzleDate(puzzleDate)
 
-  // Generate share text
-  const shareText = `🏝️ Word Isles: ${formattedDate}\n\n🏆 Score: ${score}\n📚 Words: ${foundWordsCount}\n🎯 Objectives: ${actualCompletedObjectives}/${totalObjectives}\n\nPlay now at word-isles.vercel.app`
+  const shareText = `🏝️ Word Isles: ${formattedDate}\n\n🏆 Score: ${score}\n📚 Words: ${foundWordsCount}\n🎯 Objectives: ${actualCompletedObjectives}/${totalObjectives}\n\nPlay now at ${SITE_URL}`
 
   // Generate share image
   useEffect(() => {
@@ -94,10 +68,19 @@ export default function ShareResults({
     }
   }
 
+  // Open the phone's share sheet. Closing it without sharing rejects; ignore that.
+  const shareNatively = async () => {
+    try {
+      await navigator.share({ text: shareText })
+    } catch (error) {
+      if ((error as DOMException)?.name !== "AbortError") console.error("Failed to share:", error)
+    }
+  }
+
   // Copy game link to clipboard
   const copyLinkToClipboard = async () => {
     try {
-      await navigator.clipboard.writeText("https://word-isles.vercel.app")
+      await navigator.clipboard.writeText(SITE_URL)
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)
     } catch (error) {
@@ -144,6 +127,16 @@ export default function ShareResults({
 
       {/* Share buttons */}
       <div className="flex flex-col gap-3 w-full">
+        {typeof navigator !== "undefined" && "share" in navigator && (
+          <button
+            onClick={shareNatively}
+            className="flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white py-3 px-4 rounded-lg font-medium transition-colors"
+          >
+            <Share2 size={18} />
+            Share
+          </button>
+        )}
+
         <button
           onClick={copyToClipboard}
           className="flex items-center justify-center gap-2 bg-slate-700 hover:bg-slate-600 text-white py-3 px-4 rounded-lg font-medium transition-colors"
