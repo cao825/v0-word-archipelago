@@ -1,9 +1,16 @@
 import { NextResponse } from "next/server"
 import { Ratelimit } from "@upstash/ratelimit"
-import { redis, LEADERBOARD_KEY, LEADERBOARD_DATA_KEY, type LeaderboardRecord } from "@/lib/redis/client"
+import {
+  redis,
+  hourBucketKey,
+  HOUR_BUCKET_LIFETIME_SECONDS,
+  LEADERBOARD_KEY,
+  LEADERBOARD_DATA_KEY,
+  type LeaderboardRecord,
+} from "@/lib/redis/client"
 import type { LeaderboardEntry } from "@/lib/utils/leaderboardUtils"
 import { validateLeaderboardSubmission } from "@/lib/services/leaderboardValidation"
-import { currentPuzzleStart } from "@/lib/utils/puzzleClock"
+import { HOUR_MS } from "@/lib/utils/puzzleClock"
 import { LEADERBOARD_RATE_LIMIT, LEADERBOARD_RATE_WINDOW_SECONDS } from "@/lib/constants"
 
 // Redis-backed sliding-window rate limit (R2). MUST be Redis-backed: this runs on Vercel
@@ -52,13 +59,31 @@ function recordToEntry(record: LeaderboardRecord & { id: string }): LeaderboardE
   }
 }
 
+const DAILY_BUCKETS = 24
+const MAX_ENTRIES = 100
+
+// The best entries of a timeframe, highest first. The shorter boards read their own
+// hours, so a score shows there even when the all-time board is full of better ones.
+async function readTopEntryIds(timeframe: string): Promise<string[]> {
+  const now = Date.now()
+
+  if (timeframe === "daily") {
+    const buckets = Array.from({ length: DAILY_BUCKETS }, (_, hoursAgo) => hourBucketKey(now - hoursAgo * HOUR_MS))
+    // ZUNION can't limit or reverse its result: it lists every member, lowest first
+    const entryIds: string[] = await redis.zunion(buckets.length, buckets)
+    return entryIds.slice(-MAX_ENTRIES).reverse()
+  }
+
+  const key = timeframe === "hourly" ? hourBucketKey(now) : LEADERBOARD_KEY
+  return redis.zrange<string[]>(key, 0, MAX_ENTRIES - 1, { rev: true })
+}
+
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url)
     const timeframe = searchParams.get("timeframe") || "all"
 
-    // Get top scores from sorted set (highest first)
-    const topEntryIds = await redis.zrange<string[]>(LEADERBOARD_KEY, 0, 99, { rev: true })
+    const topEntryIds = await readTopEntryIds(timeframe)
 
     if (!topEntryIds || topEntryIds.length === 0) {
       return NextResponse.json({ data: [] })
@@ -76,28 +101,14 @@ export async function GET(request: Request) {
       const entryData = records?.[entryId]
       if (entryData) {
         const record = typeof entryData === "string" ? JSON.parse(entryData) : entryData
-        const entry = recordToEntry({ ...record, id: entryId })
-
-        // Apply timeframe filters
-        if (timeframe === "hourly") {
-          if (entry.timestamp >= currentPuzzleStart("hourly")) {
-            entries.push(entry)
-          }
-        } else if (timeframe === "daily") {
-          const dayAgo = Date.now() - 24 * 60 * 60 * 1000
-          if (entry.timestamp >= dayAgo) {
-            entries.push(entry)
-          }
-        } else {
-          entries.push(entry)
-        }
+        entries.push(recordToEntry({ ...record, id: entryId }))
       }
     }
 
     // Sort by score (should already be sorted, but ensure consistency)
     entries.sort((a, b) => b.score - a.score)
 
-    return NextResponse.json({ data: entries.slice(0, 100) })
+    return NextResponse.json({ data: entries })
   } catch (error) {
     console.error("Error in leaderboard API:", error)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })
@@ -132,11 +143,16 @@ export async function POST(request: Request) {
       timestamp: submission.timestamp ?? new Date().toISOString(),
     }
 
-    // Add to sorted set (score as the score, entryId as the member)
-    await redis.zadd(LEADERBOARD_KEY, { score: submission.score, member: entryId })
-
-    // Store entry data in hash
-    await redis.hset(LEADERBOARD_DATA_KEY, { [entryId]: JSON.stringify(record) })
+    // Save everything in one transaction, so a failure can't leave half an entry. The hour
+    // comes from the server's clock: a client can't choose which board it lands on.
+    const hourKey = hourBucketKey(Date.now())
+    await redis
+      .multi()
+      .hset(LEADERBOARD_DATA_KEY, { [entryId]: JSON.stringify(record) })
+      .zadd(LEADERBOARD_KEY, { score: submission.score, member: entryId })
+      .zadd(hourKey, { score: submission.score, member: entryId })
+      .expire(hourKey, HOUR_BUCKET_LIFETIME_SECONDS)
+      .exec()
 
     // Log only the server-made id: request text never reaches the log (CWE-117).
     console.log("Added leaderboard entry", entryId)
