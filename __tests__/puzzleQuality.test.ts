@@ -35,8 +35,8 @@ describe("findBoardWords", () => {
 })
 
 describe("every hourly puzzle", () => {
-  beforeAll(() => jest.spyOn(console, "debug").mockImplementation(() => {}))
-  afterAll(() => jest.restoreAllMocks())
+  beforeAll(() => vi.spyOn(console, "debug").mockImplementation(() => {}))
+  afterAll(() => vi.restoreAllMocks())
 
   it("has enough words and three goals that can all be completed", () => {
     // A month of hours, so the 8% of puzzles that used to fail are well covered.
