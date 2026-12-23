@@ -2,9 +2,9 @@
 
 import { useState } from "react"
 import { PAST_DAYS_SHOWN } from "@/lib/constants"
-import { isOver } from "@/lib/services/dailyRound"
+import { isOver } from "@/lib/services/savedRound"
 import { isDayInStreak } from "@/lib/services/dailyStats"
-import { loadDailyRounds } from "@/lib/utils/dailyRoundStorage"
+import { loadRounds } from "@/lib/utils/roundStorage"
 import { loadDailyStats } from "@/lib/utils/dailyStatsStorage"
 import { pastDailyIds } from "@/lib/utils/puzzleClock"
 import { formatPuzzleDate } from "@/lib/utils/puzzleDate"
@@ -12,7 +12,7 @@ import { formatPuzzleDate } from "@/lib/utils/puzzleDate"
 /** The daily puzzles of earlier days, with the player's result for each one played. */
 export default function PastDaysList({ onChoose }: { onChoose: (day: string) => void }) {
   // Read once: this is mounted each time the list opens, and only in the browser
-  const [rounds] = useState(loadDailyRounds)
+  const [rounds] = useState(loadRounds)
   const [stats] = useState(loadDailyStats)
   const [days] = useState(() => pastDailyIds(PAST_DAYS_SHOWN))
 

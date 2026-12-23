@@ -6,10 +6,16 @@
 /** Puzzles that the clock replaces. */
 export type ClockMode = "hourly" | "daily"
 
-/** "past" is the daily puzzle of an earlier day, chosen by the player. */
-export type PuzzleMode = ClockMode | "past"
+/**
+ * "past" is the daily puzzle of an earlier day, chosen by the player. "random"
+ * is a board that nobody else gets.
+ */
+export type PuzzleMode = ClockMode | "past" | "random"
 
-export const isClockMode = (mode: PuzzleMode): mode is ClockMode => mode !== "past"
+export const isClockMode = (mode: PuzzleMode): mode is ClockMode => mode === "hourly" || mode === "daily"
+
+/** A day's puzzle, which is played in one go: no reset, and a clock that keeps running. */
+export const isDayMode = (mode: PuzzleMode): mode is "daily" | "past" => mode === "daily" || mode === "past"
 
 export const HOUR_MS = 60 * 60 * 1000
 
