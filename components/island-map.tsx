@@ -8,6 +8,7 @@ import { useSpring, animated } from "@react-spring/web"
 import { useReducedMotion } from "framer-motion"
 import { useDispatch, useSelector } from "react-redux"
 import { clearInvalidIslandSelection } from "../lib/slices/gameSlice"
+import { nextPicks } from "../lib/services/boardNavigation"
 import type { RootState } from "@/lib/store"
 
 // Add a new prop for handling pre-game clicks
@@ -23,6 +24,17 @@ interface IslandMapProps {
   onInvalidIslandClick?: (event: React.MouseEvent, islandId: string) => void
   gameActive: boolean // Make sure this prop is required
 }
+
+// Marks for the islands (and their links) that can come next after a pick
+const NEXT_PICK_RING_SCALE = 1.15
+const NEXT_PICK_RING_WIDTH = 3
+const NEXT_PICK_RING_GLOW = 6
+const NEXT_PICK_RING_COLOR = "rgba(224, 242, 254, 0.8)"
+const NEXT_PICK_GLOW_COLOR = "#e0f2fe"
+const NEXT_LINK_COLOR = "rgba(255, 255, 255, 0.85)"
+const NEXT_LINK_WIDTH = 2.5
+const LINK_COLOR = "rgba(255, 255, 255, 0.3)"
+const LINK_WIDTH = 1.5
 
 // Interface for storing island shapes
 interface IslandShape {
@@ -59,6 +71,9 @@ export default function IslandMap({
 
   // Get the invalid island selection from Redux store
   const invalidIslandSelection = useSelector((state: RootState) => state.game.invalidIslandSelection)
+  // The gameActive prop also covers the board shown after the round ends.
+  const roundActive = useSelector((state: RootState) => state.game.gameActive)
+  const availablePicks = useMemo(() => new Set(nextPicks(islands, selectedIslands)), [islands, selectedIslands])
 
   // Add a new state to track incorrect island selections
   const [incorrectIsland, setIncorrectIsland] = useState<string | null>(null)
@@ -369,6 +384,7 @@ export default function IslandMap({
     ctx.clearRect(0, 0, canvas.width, canvas.height)
 
     const { oceanColors, skyColors, islandColors } = themeColors
+    const lastPicked = selectedIslands.at(-1)
 
     // Draw tropical ocean background
     const oceanGradient = ctx.createRadialGradient(300, 300, 0, 300, 300, 400)
@@ -435,10 +451,13 @@ export default function IslandMap({
               ctx.shadowBlur = 8
               ctx.setLineDash([]) // Solid line for selected
             } else {
-              // Subtle dotted line for normal connections
+              const isNextConnection =
+                roundActive &&
+                ((island.id === lastPicked && availablePicks.has(connectedId)) ||
+                  (connectedId === lastPicked && availablePicks.has(island.id)))
               ctx.setLineDash([3, 3])
-              ctx.strokeStyle = "rgba(255, 255, 255, 0.3)"
-              ctx.lineWidth = 1.5
+              ctx.strokeStyle = isNextConnection ? NEXT_LINK_COLOR : LINK_COLOR
+              ctx.lineWidth = isNextConnection ? NEXT_LINK_WIDTH : LINK_WIDTH
               ctx.shadowBlur = 0
             }
 
@@ -453,12 +472,24 @@ export default function IslandMap({
     // Draw islands - optimized to reduce calculations
     islands.forEach((island) => {
       const isSelected = selectedIslands.includes(island.id)
-      const isLastSelected = selectedIslands.length > 0 && selectedIslands[selectedIslands.length - 1] === island.id
+      const isLastSelected = lastPicked === island.id
       const isJustClicked = lastClickedIsland === island.id
       const isIncorrect = incorrectIsland === island.id || invalidIslandSelection === island.id
       const shape = islandShapes[island.id]
 
       if (!shape) return
+
+      if (roundActive && availablePicks.has(island.id)) {
+        ctx.save()
+        ctx.beginPath()
+        ctx.arc(island.position.x, island.position.y, island.size * NEXT_PICK_RING_SCALE, 0, Math.PI * 2)
+        ctx.strokeStyle = NEXT_PICK_RING_COLOR
+        ctx.lineWidth = NEXT_PICK_RING_WIDTH
+        ctx.shadowColor = NEXT_PICK_GLOW_COLOR
+        ctx.shadowBlur = NEXT_PICK_RING_GLOW
+        ctx.stroke()
+        ctx.restore()
+      }
 
       // Add visual feedback for incorrect selection
       if (isIncorrect) {
@@ -754,6 +785,8 @@ export default function IslandMap({
   }, [
     islands,
     selectedIslands,
+    roundActive,
+    availablePicks,
     islandShapes,
     time,
     themeColors,

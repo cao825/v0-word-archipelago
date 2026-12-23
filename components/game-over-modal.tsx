@@ -7,11 +7,13 @@ import { motion, AnimatePresence } from "framer-motion"
 import ScoreSubmission from "./score-submission"
 import ShareResults from "./share-results"
 import DailyResult from "./daily-result"
+import MissedWords from "./missed-words"
 import { useSelector, useDispatch } from "react-redux"
 import type { RootState } from "@/lib/store"
 import { resetGameAfterReview } from "@/lib/slices/gameSlice"
 import { useDialogFocus } from "@/lib/hooks/use-dialog-focus"
-import { formatCountdown, msUntilNextPuzzle, type PuzzleMode } from "@/lib/utils/puzzleClock"
+import { currentPuzzleId, formatCountdown, isClockMode, msUntilNextPuzzle, type PuzzleMode } from "@/lib/utils/puzzleClock"
+import { formatPuzzleDate } from "@/lib/utils/puzzleDate"
 
 interface GameOverModalProps {
   score: number
@@ -19,6 +21,9 @@ interface GameOverModalProps {
   bestWord: BestWord | null
   objectives: Objective[]
   onResetGame: () => void
+  onDealRandom: () => void
+  onChooseAnother: () => void
+  onShowPastDays: () => void
   onShare: () => void
   puzzleDate: string
   puzzleMode: PuzzleMode
@@ -30,11 +35,18 @@ export default function GameOverModal({
   bestWord,
   objectives,
   onResetGame,
+  onDealRandom,
+  onChooseAnother,
+  onShowPastDays,
   onShare,
   puzzleDate,
   puzzleMode,
 }: GameOverModalProps) {
-  const [msRemaining, setMsRemaining] = useState(() => msUntilNextPuzzle(puzzleMode))
+  const [msRemaining, setMsRemaining] = useState(() => (isClockMode(puzzleMode) ? msUntilNextPuzzle(puzzleMode) : 0))
+
+  // The answers are on screen, so this board can't be played again. The countdown
+  // renders this every second, so it changes when the next puzzle is out.
+  const isPlayedOut = isClockMode(puzzleMode) && puzzleDate === currentPuzzleId(puzzleMode)
 
   const [isVisible, setIsVisible] = useState(false)
   const [showScoreSubmission, setShowScoreSubmission] = useState(false)
@@ -50,6 +62,7 @@ export default function GameOverModal({
   // Get the completed objectives directly from the Redux store to ensure accuracy
   const completedObjectives = useSelector((state: RootState) => state.game.completedObjectives)
   const completedObjectivesCount = completedObjectives.length
+  const resultsReopened = useSelector((state: RootState) => state.game.resultsReopened)
 
   // Get the found words count directly from the prop or Redux store
   const foundWordsCount = foundWords.length
@@ -66,6 +79,8 @@ export default function GameOverModal({
   // Count down to the next puzzle. Nothing reloads at zero: that would throw away
   // the results and any initials being typed. "Play Again" loads the new puzzle.
   useEffect(() => {
+    if (!isClockMode(puzzleMode)) return
+
     const interval = setInterval(() => setMsRemaining(msUntilNextPuzzle(puzzleMode)), 1000)
     return () => clearInterval(interval)
   }, [puzzleMode])
@@ -77,12 +92,13 @@ export default function GameOverModal({
 
   // Check if score qualifies for leaderboard - only check once when component mounts
   useEffect(() => {
-    // The shared leaderboard compares hourly boards, so daily scores stay on this device
-    if (puzzleMode === "hourly" && score > 0 && !scoreSubmitted) {
+    // The shared leaderboard compares hourly boards, so other scores stay on this device.
+    // Results opened again already had their chance to be saved there.
+    if (puzzleMode === "hourly" && !resultsReopened && score > 0 && !scoreSubmitted) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- One-time reveal gated by (score > 0 && !scoreSubmitted): fires at most once when the modal opens with a qualifying score; the guard prevents a re-render loop.
       setShowScoreSubmission(true)
     }
-  }, [puzzleMode, score, scoreSubmitted])
+  }, [puzzleMode, resultsReopened, score, scoreSubmitted])
 
   // Update the onShare function to show the share results
   const handleShare = () => {
@@ -110,6 +126,15 @@ export default function GameOverModal({
     // Then call the original onResetGame function
     onResetGame()
   }
+
+  const mainAction =
+    puzzleMode === "past"
+      ? { label: "Play Another Day", onClick: onShowPastDays }
+      : puzzleMode === "random"
+        ? { label: "Play Another Random Puzzle", onClick: onDealRandom }
+        : isPlayedOut
+          ? { label: "Play a Random Puzzle", onClick: onDealRandom }
+          : { label: "Play Again", onClick: handlePlayAgain }
 
   return (
     <div
@@ -170,12 +195,19 @@ export default function GameOverModal({
             <div className="p-5 text-center">
               <div className="mb-4">
                 <h2 className="text-2xl font-bold text-white">Game Over</h2>
-                <div className="flex items-center justify-center gap-2 text-white text-sm">
-                  <Clock size={14} className="text-amber-400" />
-                  <p>
-                    Next puzzle in {formatCountdown(msRemaining)}
+                {!isClockMode(puzzleMode) ? (
+                  <p className="text-sm text-white">
+                    {puzzleMode === "past" && "Daily puzzle for "}
+                    {formatPuzzleDate(puzzleDate)}
                   </p>
-                </div>
+                ) : (
+                  <div className="flex items-center justify-center gap-2 text-white text-sm">
+                    <Clock size={14} className="text-amber-400" />
+                    <p>
+                      Next {puzzleMode} puzzle in {formatCountdown(msRemaining)}
+                    </p>
+                  </div>
+                )}
               </div>
 
               <motion.div
@@ -245,12 +277,14 @@ export default function GameOverModal({
                 </motion.div>
               )}
 
+              <MissedWords foundWords={foundWords} />
+
               <div className="flex flex-col gap-4 mt-6">
                 <button
-                  onClick={handlePlayAgain}
+                  onClick={mainAction.onClick}
                   className="w-full py-3 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-md transition-colors duration-200 flex items-center justify-center"
                 >
-                  <span className="mr-2">Play Again</span>
+                  <span className="mr-2">{mainAction.label}</span>
                   <svg
                     xmlns="http://www.w3.org/2000/svg"
                     width="20"
@@ -272,6 +306,13 @@ export default function GameOverModal({
                   className="w-full py-2 px-4 bg-slate-700 hover:bg-slate-600 text-white font-medium rounded-md transition-colors duration-200"
                 >
                   Share Results
+                </button>
+
+                <button
+                  onClick={onChooseAnother}
+                  className="w-full py-2 px-4 text-sky-200 hover:text-white font-medium underline underline-offset-4"
+                >
+                  Choose Another Puzzle
                 </button>
               </div>
             </div>

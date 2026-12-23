@@ -20,7 +20,8 @@ interface CompactTopBarProps {
   onShowObjectives: () => void
   onShowFoundWords: () => void
   onShowShareModal: () => void
-  onResetGame: () => void
+  /** Left out when the round can't be restarted. */
+  onResetGame?: () => void
   isMobile?: boolean
   bonusWords?: string[] // Add bonusWords prop
 }
@@ -243,14 +244,16 @@ export default function CompactTopBar({
               </button>
 
               {/* Reset button */}
-              <button
-                onClick={onResetGame}
-                className={`flex items-center justify-center h-10 w-10 rounded-full ${themeColors.button} transition-colors duration-200`}
-                title="Reset Game"
-                aria-label="Reset game"
-              >
-                <RotateCcw size={16} className="text-white/80" />
-              </button>
+              {onResetGame && (
+                <button
+                  onClick={onResetGame}
+                  className={`flex items-center justify-center h-10 w-10 rounded-full ${themeColors.button} transition-colors duration-200`}
+                  title="Reset Game"
+                  aria-label="Reset game"
+                >
+                  <RotateCcw size={16} className="text-white/80" />
+                </button>
+              )}
 
               {/* Settings button */}
               <button

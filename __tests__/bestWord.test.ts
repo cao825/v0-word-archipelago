@@ -60,12 +60,12 @@ it("WORDISLES-T3 a new round clears the best word", () => {
   const finished = gameReducer({ ...playing, timeLeft: 1 }, tickTimer())
   expect(finished.bestWord).toEqual({ word: "cat", points: 60 })
 
-  const reset = gameReducer(finished, resetGameAfterReview())
-  expect(reset.bestWord).toBeNull()
-
-  const nextRound = gameReducer(reset, startGame())
+  const nextRound = gameReducer(finished, startGame())
   expect(nextRound.foundWords).toEqual([])
   expect(nextRound.bestWord).toBeNull()
+
+  const reset = gameReducer(finished, resetGameAfterReview())
+  expect(reset.bestWord).toBeNull()
 })
 
 it("WORDISLES-T3 the total score does not change", () => {

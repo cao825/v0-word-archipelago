@@ -1,8 +1,8 @@
 "use client"
 
-import { useEffect, useRef, useState, type KeyboardEvent } from "react"
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react"
 import { BOARD_SIZE } from "@/lib/constants"
-import { isArrowKey, nextIsland } from "@/lib/services/boardNavigation"
+import { isArrowKey, nextIsland, nextPicks } from "@/lib/services/boardNavigation"
 import type { Island } from "@/lib/slices/gameSlice"
 
 interface IslandButtonsProps {
@@ -29,6 +29,7 @@ export default function IslandButtons({ islands, selectedIslands, onPick, onSubm
   // The board can change under us, so fall back to its first island
   const tabStop = islands.some((island) => island.id === currentId) ? currentId : islands[0]?.id
   const lastPicked = selectedIslands[selectedIslands.length - 1]
+  const availablePicks = useMemo(() => new Set(nextPicks(islands, selectedIslands)), [islands, selectedIslands])
 
   // The Start button that had the focus is gone once the round begins
   useEffect(() => {
@@ -62,7 +63,7 @@ export default function IslandButtons({ islands, selectedIslands, onPick, onSubm
           }}
           type="button"
           tabIndex={island.id === tabStop ? 0 : -1}
-          aria-label={describe(island, islands)}
+          aria-label={`${describe(island, islands)}${availablePicks.has(island.id) ? ", can come next" : ""}`}
           aria-pressed={selectedIslands.includes(island.id)}
           onFocus={() => setCurrentId(island.id)}
           onKeyDown={(event) => handleKeyDown(event, island.id)}

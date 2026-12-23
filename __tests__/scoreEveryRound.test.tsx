@@ -23,9 +23,16 @@ const createStore = () =>
   })
 
 describe("finishing a round", () => {
-  afterEach(unmountAll)
+  // Only the date is fake, so the page's own timers still run
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.UTC(2026, 11, 23, 12, 30) })
+  })
+  afterEach(() => {
+    unmountAll()
+    vi.useRealTimers()
+  })
 
-  it("offers to save the score every time, not only after the first round", async () => {
+  it("offers to save the score of every hour's puzzle, not only the first", async () => {
     const store = createStore()
     await mount(
       <Provider store={store}>
@@ -44,7 +51,9 @@ describe("finishing a round", () => {
 
     await playRound()
     await click("Skip")
-    await vi.waitFor(() => expect(pageText()).toContain("Play Again"))
+    await vi.waitFor(() => expect(pageText()).toContain("Play a Random Puzzle"))
+    vi.setSystemTime(Date.UTC(2026, 11, 23, 13))
+    await vi.waitFor(() => expect(pageText()).toContain("Play Again"), { timeout: 5_000 })
     await click("Play Again")
 
     await playRound()
