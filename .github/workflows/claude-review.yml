@@ -83,6 +83,8 @@ jobs:
     # remudero-fleet[bot] PRs are SKIPPED: the Remudero fleet reviews and merges its own work, and two
     # reviewers with merge rights on one PR race each other. While the fleet runs here in shadow mode it
     # must not merge anything, and this job would do that for it.
+    # The comment path skips them too: an "@claude" comment on a fleet PR started this job, which then turned on
+    # auto-merge (PRs 171 and 175, 2026-12-23).
     if: |
       (github.event_name == 'pull_request' &&
        github.event.pull_request.draft == false &&
@@ -94,6 +96,7 @@ jobs:
       ||
       (github.event_name == 'issue_comment' &&
        github.event.issue.pull_request &&
+       github.event.issue.user.login != 'remudero-fleet[bot]' &&
        (github.event.comment.author_association == 'OWNER' || github.event.comment.author_association == 'MEMBER') &&
        contains(github.event.comment.body, '@claude'))
     runs-on: ubuntu-latest
