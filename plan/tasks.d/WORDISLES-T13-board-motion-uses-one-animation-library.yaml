@@ -1,0 +1,80 @@
+- id: WORDISLES-T13
+  title: "first load: the board shakes and pulses with the animation library the page already loads, and stays still for less motion"
+  repo: v0-word-archipelago
+  type: implement
+  status: queued
+  attempts: 0
+  origin: architect
+  verify: auto
+  priority: 1
+  files:
+    - components/island-map.tsx
+    - __tests__/boardMotion.test.tsx
+  design: |
+    components/island-map.tsx is the only file that imports @react-spring/web. It uses it for two small effects: the
+    board shakes after a refused word (useSpring x, a damped sine in shakeTransform) and pulses to scale 1.02 after a
+    scored word (pulseAnimation). Every other animation on the page uses framer-motion, which island-map.tsx already
+    imports for useReducedMotion. So each visit downloads and parses a second animation library before the first
+    board shows, only for these two effects. The shake also ignores reduced motion: components/providers.tsx sets
+    MotionConfig reducedMotion="user" ("Drop movement animations for players who ask their device for less motion"),
+    but react-spring does not read MotionConfig, so the board still shakes for those players.
+    1. components/island-map.tsx drops the @react-spring/web import, useSpring, animated.div, shakeTransform,
+       pulseTransform and the hasShaken state with its effect. The canvas wrapper becomes a framer-motion motion.div
+       (import motion from "framer-motion" next to useReducedMotion; the grep proof matches motion.div).
+    2. island-map.tsx exports one pure helper, boardMotion(invalidSubmission, successfulSubmission, reduceMotion),
+       that returns the wrapper's animate target and transition: after a refused word, x keyframes that shake left and
+       right, smaller each time, and end at 0, over about 0.4 s, once per refused word; after a scored word, scale 1.02
+       and back to 1; otherwise x 0 and scale 1. When reduceMotion is true it always returns x 0 and scale 1.
+    3. __tests__/boardMotion.test.tsx tests boardMotion directly (no animation timing, so it stays deterministic). It
+       also mocks @react-spring/web with a factory that records, through vi.hoisted state, that it was loaded, mounts
+       GameBoard with an active game (as __tests__/nextPicks.test.tsx does, framer-motion useReducedMotion mocked) and
+       expects the library not loaded.
+    Do not touch package.json or pnpm-lock.yaml (CLAUDE.md: code PRs touch no deps); an unimported package is not in
+    the page's download. Do not change the canvas drawing, the hit testing, the double-tap submit, the water loop,
+    any reducer or the scoring.
+    INVARIANT refused-word-shakes: with motion allowed, a refused word still shakes the board and it comes back to rest.
+    INVARIANT canvas-marks-next-picks: the canvas still marks the islands that can come next only during play.
+  acceptance:
+    - claim: "The first board loads without a second animation library."
+      proof: "unit test: WORDISLES-T13 the board loads without a second animation library"
+    - claim: "A player who asks the device for less motion sees the board stay still after a refused word."
+      proof: "unit test: WORDISLES-T13 a refused word leaves the board still for players who ask for less motion"
+    - claim: "The board's wrapper animates with framer-motion."
+      proof: "grep: motion.div in components/island-map.tsx"
+    - claim: "invariant:refused-word-shakes with motion allowed, a refused word still shakes the board and ends at rest."
+      kind: guard
+      proof: "unit test: WORDISLES-T13 a refused word shakes the board when motion is allowed"
+    - claim: "invariant:canvas-marks-next-picks the canvas still marks the islands that can come next only during play."
+      kind: guard
+      proof: "unit test: WORDISLES-T7 the canvas marks the available islands and links only during play"
+  rationale: |
+    Roadmap goal 3, "Learned in the first round" (decided): "The first board loads fast on a phone", by touch, keyboard
+    or screen reader. This is the earliest goal with work left. Goals 1 and 2 have no work left that is not already
+    filed, merged or in an open pull request.
+    Source: https://github.com/craigoley/v0-word-archipelago/blob/HEAD/plan/roadmap.md
+    What the user notices: on a phone the first board shows sooner, because the page no longer downloads and parses a
+    second animation library for one shake and one pulse. A player whose device asks for less motion no longer sees
+    the board shake after a refused word; the red word and the message still say it was refused. Everyone else sees
+    the same shake and pulse as before.
+    Settled by lookup: is this already filed or decided? -> no; WORDISLES-T1 (word list), T5 (share image), T11
+      (html2canvas load) are the first-load tasks (plan/tasks.d/), and none touches components/island-map.tsx or
+      @react-spring/web. WORDISLES-T7 (merged) edited island-map.tsx only for the next-pick marks.
+    Settled by lookup: is @react-spring/web used anywhere else? -> no; island-map.tsx is its only importer, while
+      framer-motion is imported by 15 other files under components/, components/providers.tsx among them.
+    Settled by lookup: does the shake honour reduced motion today? -> no; it is a react-spring useSpring, which
+      MotionConfig reducedMotion="user" (components/providers.tsx) does not reach.
+    Settled by lookup: may the task remove the dependency from package.json? -> no; CLAUDE.md says code PRs touch no
+      deps and lockfile work needs pnpm 10.34.4, and RECON.md calls trimming a runtime dep a separate decision. Not
+      importing it is enough to keep it out of the page.
+    Settled by lookup: is goal 1 left? -> no; shared boards (lib/utils/puzzleClock.ts), the device streak and best
+      score (components/daily-result.tsx), past days once each (components/past-days-list.tsx), random boards
+      (components/puzzle-mode-picker.tsx) and no replay (__tests__/noReplay.test.tsx) exist.
+    Settled by lookup: is goal 2 left? -> no; the word list is WORDISLES-T1 (merged), the period boards WORDISLES-T2
+      (merged), the best word WORDISLES-T3 (open PR #192), and the goals are reachable (__tests__/puzzleQuality.test.ts).
+    Settled by lookup: is the rest of goal 3 filed? -> the next-pick marks are WORDISLES-T7 (merged), the share tool
+      load WORDISLES-T11 (merged), the key help WORDISLES-T10 (open PR #202) and the live word colour WORDISLES-T12
+      (queued). None edits island-map.tsx.
+    Settled by lookup: is this out of scope under "Not now"? -> no; it changes neither scoring nor saved progress and
+      adds no service.
+    Edits different files from every open pull request (#192, #202) and from WORDISLES-T12 and WORDISLES-T14, so it
+    can be built at the same time.
