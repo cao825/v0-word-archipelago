@@ -20,13 +20,12 @@ export default function LiveWordDisplay({
   // state/effect mirror needed (the prop change already re-renders the component).
   const displayWord = currentWord
 
-  // Determine text color based on validity
+  // Colour only what the game knows. Letters still being spelled are white:
+  // `isValid` means "not already found", not "a word", so it never turns green.
   const getTextColor = () => {
     if (invalidSubmission) return "text-red-500"
     if (duplicateSubmission) return "text-amber-500"
-    if (displayWord.length >= 2) {
-      return isValid ? "text-emerald-400" : "text-red-400"
-    }
+    if (displayWord.length >= 2 && !isValid) return "text-red-400"
     return "text-white"
   }
 
