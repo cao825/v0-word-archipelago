@@ -1,0 +1,68 @@
+- id: WORDISLES-T11
+  title: "first load: the share image tool downloads only when the share view opens"
+  repo: v0-word-archipelago
+  type: implement
+  status: queued
+  attempts: 0
+  origin: architect
+  verify: auto
+  priority: 1
+  files:
+    - components/share-results.tsx
+    - __tests__/shareImageTool.test.tsx
+  design: |
+    components/share-results.tsx imports html2canvas at the top of the file, and components/game-board.tsx imports
+    ShareResults at the top of its file too. So every visit downloads and parses the whole html2canvas library before
+    the first board shows, although the library only draws the share card. ShareResults mounts only when a share view
+    opens (ModalOverlay renders its children only while open, and the results modal is lazy).
+    1. components/share-results.tsx drops the static `import html2canvas from "html2canvas"`. Inside the existing
+       generateImage function in the mount effect, it loads the library with
+       `const { default: html2canvas } = await import("html2canvas")` (double quotes, as written; the grep proof
+       matches it) and then draws the card exactly as now (backgroundColor null, scale 2). A failed load goes to the
+       same catch as a failed drawing: it logs, and Download Image does not show.
+    2. __tests__/shareImageTool.test.tsx mocks html2canvas with a factory that records, through vi.hoisted state, that
+       it was loaded. It mounts GameBoard (island-map mocked, as __tests__/noReplay.test.tsx does) and expects the
+       library not loaded. It then mounts ShareResults and expects the Download Image link once the card is drawn.
+    Change nothing else: not the share text, the share row, the card's look, the buttons, game-board.tsx or
+    game-over-modal.tsx. Do not add or remove a dependency.
+    INVARIANT download-image-kept: the share view still offers Download Image once the card is drawn.
+    INVARIANT share-text-kept: Copy Results and Copy Game Link still copy text and a link that lead to the real site.
+  acceptance:
+    - claim: "Opening the page and showing the first board does not load the share image tool."
+      proof: "unit test: WORDISLES-T11 the page opens without loading the share image tool"
+    - claim: "The share view loads the tool on demand."
+      proof: 'grep: import("html2canvas") in components/share-results.tsx'
+    - claim: "invariant:download-image-kept the share view still offers Download Image."
+      kind: guard
+      proof: "unit test: WORDISLES-T11 the share view still offers Download Image"
+    - claim: "invariant:share-text-kept the copied text and link still lead to the real site."
+      kind: guard
+      proof: "unit test: copies text and a link that lead to the real site"
+  rationale: |
+    Roadmap goal 3, "Learned in the first round" (decided): "The first board loads fast on a phone." This is the
+    earliest goal with work left that is not already filed, merged or in an open pull request.
+    Source: https://github.com/craigoley/v0-word-archipelago/blob/HEAD/plan/roadmap.md
+    What the user notices: on a phone, the first board shows sooner, because the page no longer downloads and parses a
+    whole image-drawing library that only the share view uses. Download Image still appears when they share.
+    Settled by lookup: is this already filed or decided? -> no; WORDISLES-T1 (open PR #193) shrinks only the word list
+      (lib/services/dictionaryService.ts), WORDISLES-T5 (merged) shrank only public/og-image.png, and no task in
+      plan/tasks.d/ touches the html2canvas import.
+    Settled by lookup: is html2canvas in the first load today? -> yes; share-results.tsx imports it statically and
+      game-board.tsx imports ShareResults statically, and app/page.tsx renders GameBoard on load.
+    Settled by lookup: is the library used before a share view opens? -> no; its only call is in ShareResults' mount
+      effect, and ShareResults is rendered inside ModalOverlay (children only while open) and the lazy game-over-modal.tsx.
+    Settled by lookup: will the existing tests' html2canvas mocks still work? -> yes; __tests__/shareResults.test.tsx,
+      shareRow.test.tsx and missedWords.test.tsx use vi.mock("html2canvas") with a default export, which Vitest also
+      applies to a dynamic import.
+    Settled by lookup: is goal 1 left? -> no; UTC-shared boards (lib/utils/puzzleClock.ts), the device streak and best
+      score (components/daily-result.tsx), past days once each (components/past-days-list.tsx) and no replay
+      (__tests__/noReplay.test.tsx) exist.
+    Settled by lookup: is goal 2 left? -> no; validation and reachable goals are tested (__tests__/puzzleQuality.test.ts),
+      the period boards are WORDISLES-T2 (merged), the best word is WORDISLES-T3 (open PR #192), and the leaderboard
+      write is bounded and rate limited (lib/services/leaderboardValidation.ts, app/api/leaderboard/route.ts).
+    Settled by lookup: is the rest of goal 3 left? -> the next-pick glow is WORDISLES-T7 (merged), the key help is
+      WORDISLES-T10 (open PR #202), and the word list is WORDISLES-T1 (open PR #193).
+    Settled by lookup: are goals 4 and 5 left? -> no; WORDISLES-T8 and WORDISLES-T9 are merged.
+    Settled by lookup: is this out of scope under "Not now"? -> no; it changes neither scoring nor saved progress and
+      adds no service.
+    Edits different files from every open pull request (T1, T3, T6, T10), so it can be built at the same time.
