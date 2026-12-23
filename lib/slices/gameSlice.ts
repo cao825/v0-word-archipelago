@@ -469,6 +469,7 @@ export const gameSlice = createSlice({
       state.preserveFinalState = state.gameOver
       state.score = round.score
       state.foundWords = round.foundWords
+      state.bestWord = round.bestWord ?? null
       state.bonusWords = round.bonusWords
       state.comboCount = round.comboCount
       state.lastWordTime = round.lastWordTime

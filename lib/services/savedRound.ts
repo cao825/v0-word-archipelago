@@ -1,6 +1,6 @@
 import { GAME_DURATION_SECONDS } from "../constants"
 import { isDayMode } from "../utils/puzzleClock"
-import type { GameState } from "../slices/gameSlice"
+import type { BestWord, GameState } from "../slices/gameSlice"
 
 /**
  * The one round of a puzzle, as saved on the device. The board is not
@@ -20,6 +20,8 @@ export interface SavedRound {
   finished: boolean
   score: number
   foundWords: string[]
+  /** The highest-scoring word, absent on rounds saved before this field existed. */
+  bestWord?: BestWord | null
   completedObjectives: string[]
   bonusWords: string[]
   comboCount: number
@@ -42,6 +44,7 @@ export function toSavedRound(game: GameState): SavedRound | null {
     finished: game.gameOver,
     score: game.score,
     foundWords: game.foundWords,
+    bestWord: game.bestWord,
     completedObjectives: game.completedObjectives,
     bonusWords: game.bonusWords,
     comboCount: game.comboCount,
@@ -70,6 +73,13 @@ export function roundToResume(rounds: SavedRound[], todayId: string, now: number
 
 const isCount = (value: unknown): boolean => Number.isFinite(value) && (value as number) >= 0
 const isTextList = (value: unknown): boolean => Array.isArray(value) && value.every((item) => typeof item === "string")
+const isBestWord = (value: unknown): value is BestWord | null =>
+  value === null ||
+  (typeof value === "object" &&
+    value !== null &&
+    typeof (value as Record<string, unknown>).word === "string" &&
+    (value as Record<string, unknown>).word !== "" &&
+    isCount((value as Record<string, unknown>).points))
 
 /** Check data read from storage, which may be damaged or from another version. */
 export function isSavedRound(value: unknown): value is SavedRound {
@@ -83,6 +93,7 @@ export function isSavedRound(value: unknown): value is SavedRound {
       : (round.mode === "daily" || round.mode === "past") && /^\d{4}-\d{2}-\d{2}$/.test(round.puzzleId)) &&
     typeof round.finished === "boolean" &&
     [round.endsAt, round.score, round.comboCount, round.lastWordTime].every(isCount) &&
-    [round.foundWords, round.completedObjectives, round.bonusWords].every(isTextList)
+    [round.foundWords, round.completedObjectives, round.bonusWords].every(isTextList) &&
+    (round.bestWord === undefined || isBestWord(round.bestWord))
   )
 }

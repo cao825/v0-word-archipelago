@@ -1,10 +1,12 @@
 import gameReducer, {
   resetGameAfterReview,
+  restoreRound,
   selectIsland,
   startGame,
   submitWord,
   tickTimer,
 } from "../lib/slices/gameSlice"
+import { isSavedRound, toSavedRound } from "../lib/services/savedRound"
 
 type GameState = ReturnType<typeof gameReducer>
 
@@ -66,6 +68,31 @@ it("WORDISLES-T3 a new round clears the best word", () => {
 
   const reset = gameReducer(finished, resetGameAfterReview())
   expect(reset.bestWord).toBeNull()
+})
+
+it("WORDISLES-T3 the best word survives a reload and never comes from another round", () => {
+  const played = playWord(startRound(), "cat")
+  const saved = toSavedRound({ ...played, gameOver: true })
+  expect(saved?.bestWord).toEqual({ word: "cat", points: 60 })
+
+  const otherRound = playWord(startRound(), "care")
+  const restored = gameReducer(otherRound, restoreRound(saved!))
+  expect(restored.bestWord).toEqual({ word: "cat", points: 60 })
+  expect(restored.foundWords).toEqual(["cat"])
+
+  const { bestWord: _bestWord, ...legacyRound } = saved!
+  expect(isSavedRound(legacyRound)).toBe(true)
+  expect(gameReducer(otherRound, restoreRound(legacyRound)).bestWord).toBeNull()
+
+  for (const damaged of [
+    { word: "", points: 60 },
+    { word: "cat", points: -1 },
+    { word: "cat", points: Number.NaN },
+    { word: 3, points: 60 },
+    "cat",
+  ]) {
+    expect(isSavedRound({ ...saved, bestWord: damaged })).toBe(false)
+  }
 })
 
 it("WORDISLES-T3 the total score does not change", () => {
