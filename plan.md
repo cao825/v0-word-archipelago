@@ -7,10 +7,11 @@ WORKS** (root cause found + fixed in #47, proven in #48). This records the DONE 
 the load-bearing invariants, the auto-merge saga with its confirmed root cause, and
 the remaining tail.
 
+**Since 2026-12-23 the Remudero fleet reviews and merges here**, and claude-review only
+comments. The parts below that call claude-review the merge driver are history.
+
 This is the **state/roadmap** doc. [`CLAUDE.md`](./CLAUDE.md) is the **hard-rules**
-doc — they agree: CLAUDE.md says "auto-merge on green," and as of #47/#48 that is
-**LIVE** — claude-review reviews and merges hands-off (`mergedBy=app/claude`). See
-the saga below for the root cause and the forward-bump watch-point.
+doc, and its "PR workflow" section says how a pull request merges today.
 
 ## Naming convention
 - **GitHub `#N`** = a real merged/open PR. **`plan: <slug>`** = pending work, no PR yet.
