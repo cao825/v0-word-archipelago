@@ -75,7 +75,9 @@ describe("past days", () => {
     expect(store.getState().game).toMatchObject({ puzzleMode: "past", gameTimestamp: "2026-12-20", gameActive: true })
     expect(document.querySelector("[aria-label='Reset game']")).toBeNull()
 
-    await passTime(121_000)
+    // Jump to the end: playing two minutes of animation frames takes seconds
+    vi.setSystemTime(NOON + 120_000)
+    await passTime(1000)
     expect(store.getState().game.gameOver).toBe(true)
     expect(loadDailyStats()).toEqual(before)
 
