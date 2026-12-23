@@ -37,6 +37,8 @@
       proof: "unit test: WORDISLES-T8 words shorter than the minimum length are left out"
     - claim: "The results screen shows the longest words after a round."
       proof: "unit test: WORDISLES-T8 the results screen lists the longest words on this board"
+    - claim: "A newly found word is marked without searching the board again."
+      proof: "unit test: WORDISLES-T8 a newly found word is marked without searching the board again"
     - claim: "The results screen draws the list from the shared function."
       proof: "grep: longestBoardWords( in components/missed-words.tsx"
     - claim: "invariant:solver-unchanged findBoardWords still follows connections and uses each island once."

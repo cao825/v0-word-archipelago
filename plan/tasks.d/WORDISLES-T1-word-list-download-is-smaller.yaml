@@ -3,7 +3,6 @@
   repo: v0-word-archipelago
   type: implement
   status: queued
-  dispatch_hold: true
   attempts: 0
   origin: operator
   verify: auto
@@ -37,6 +36,3 @@
   rationale: |
     Gap: the word list is the largest part of the first load, and part of it can never be used.
     Settled by lookup: how long can a word be? -> 16 letters: MIN_ISLANDS 12 plus ISLAND_COUNT_VARIANCE 5 minus 1 (lib/constants.ts).
-  note: |
-    HELD on 2026-12-23: a build routed to Codex is refused, and the daemon stops on it (core W1-T18037, core #23306).
-    Release when the daemon for this repository runs with that fix.
