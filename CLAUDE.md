@@ -50,8 +50,13 @@ Part of the OleyArcade fleet — but a DOM/Redux web app, not a Three.js game (s
 
 ## Not applicable (fleet game-engine rules — N/A here, with reason)
 
-This is a **turn-based Redux + DOM** word game: no `<canvas>`, no WebGL, no
-`requestAnimationFrame` simulation loop. So the sibling game rules do NOT apply:
+This is a **turn-based Redux + DOM** word game. The board is one 2D canvas:
+`components/island-map.tsx` draws it with `getContext("2d")` and runs a
+`requestAnimationFrame` loop that animates the water. There is still no WebGL and
+no three.js. Game rules advance only on Redux actions; the water loop is cosmetic
+and does not change game state. Work inside that loop must not allocate per frame
+without need, and the loop must stop when the board is not shown. So the sibling
+game rules do NOT apply, except as stated here:
 
 - **No `three.js` purity rule** — there is no rendering engine; the purity line is
   `lib/services`+`lib/slices` (pure) vs `components` (React/DOM).
