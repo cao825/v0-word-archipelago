@@ -1,23 +1,17 @@
 // Dictionary Service - Handles word validation and dictionary operations
-// Uses comprehensive English dictionary (275,000+ words)
-import words from "an-array-of-english-words"
 import { canFormWord, getWordDifficulty } from "./word-utils"
 import { MIN_WORD_LENGTH } from "../constants"
+import { decodePlayableWords } from "./playable-words"
 import { applyValidationRules, validationRules } from "./validation-rules"
 
-// Create a Set for O(1) lookups - filter to 3+ letter words for game purposes
-const dictionarySet = new Set(
-  words.filter((word) => word.length >= MIN_WORD_LENGTH).map((word) => word.toLowerCase())
-)
-
-// Also keep 2-letter words available for potential future use or special rules
-const twoLetterWords = new Set(
-  words.filter((word) => word.length === 2).map((word) => word.toLowerCase())
-)
-
-// The same words in alphabetical order, which hasWordStartingWith depends on.
-// The package ships them sorted; a test fails if that ever changes.
-const dictionary = Array.from(dictionarySet)
+// Decoding preserves the alphabetical order needed by hasWordStartingWith.
+const dictionary: string[] = []
+const twoLetterWords = new Set<string>()
+for (const word of decodePlayableWords()) {
+  if (word.length >= MIN_WORD_LENGTH) dictionary.push(word)
+  if (word.length === 2) twoLetterWords.add(word)
+}
+const dictionarySet = new Set(dictionary)
 
 /**
  * Whether any dictionary word starts with these lowercase letters.

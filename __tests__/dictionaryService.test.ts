@@ -1,3 +1,4 @@
+import { ISLAND_COUNT_VARIANCE, MIN_ISLANDS, MIN_WORD_LENGTH } from "../lib/constants"
 import { validateWord, couldBeValidWord, getWordDifficulty, dictionary } from "../lib/services/dictionaryService"
 
 describe("Dictionary Service", () => {
@@ -195,17 +196,15 @@ describe("Dictionary Service", () => {
       expect(uniqueWords.size).toBe(dictionary.length)
     })
 
-    it("should not contain words with special characters or spaces", () => {
-      const invalidCharRegex = /[^a-z]/i
-      dictionary.forEach((word) => {
-        expect(invalidCharRegex.test(word)).toBe(false)
-      })
+    it("should only contain lowercase letters", () => {
+      expect(dictionary.find((word) => /[^a-z]/.test(word))).toBeUndefined()
     })
 
-    it("should only contain words with 3+ letters", () => {
-      dictionary.forEach((word) => {
-        expect(word.length).toBeGreaterThanOrEqual(3)
-      })
+    it("should only contain words long enough to score and short enough to fit the board", () => {
+      const maxWordLength = MIN_ISLANDS + ISLAND_COUNT_VARIANCE - 1
+      const outOfRange = dictionary.find((word) => word.length < MIN_WORD_LENGTH || word.length > maxWordLength)
+
+      expect(outOfRange).toBeUndefined()
     })
   })
 })
