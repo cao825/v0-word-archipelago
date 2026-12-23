@@ -2,15 +2,9 @@ import { configureStore } from "@reduxjs/toolkit"
 import { act } from "react"
 import { Provider } from "react-redux"
 import GameBoard from "../components/game-board"
-<<<<<<< HEAD
 import { isSavedRound, roundToResume, secondsLeft, type SavedRound } from "../lib/services/savedRound"
 import gameReducer, { resetGame, setPuzzleMode, startGame, tickTimer } from "../lib/slices/gameSlice"
 import { ROUNDS_KEY, loadRounds, saveRound } from "../lib/utils/roundStorage"
-=======
-import { isDailyRound, roundToResume, secondsLeft, type DailyRound } from "../lib/services/dailyRound"
-import gameReducer, { resetGame, setPuzzleMode, startGame, tickTimer } from "../lib/slices/gameSlice"
-import { DAILY_ROUND_KEY, loadDailyRounds, saveDailyRound } from "../lib/utils/dailyRoundStorage"
->>>>>>> origin/main
 import { loadDailyStats, saveDailyResult } from "../lib/utils/dailyStatsStorage"
 import { click, findButton, mount, pageText, unmountAll } from "./mount"
 
@@ -122,11 +116,7 @@ describe("the daily puzzle is played once a day", () => {
     const store = await openPage()
 
     expect(store.getState().game).toMatchObject({ gameOver: true, score: 70 })
-<<<<<<< HEAD
     expect(loadRounds()[TODAY].finished).toBe(true)
-=======
-    expect(loadDailyRounds()[TODAY].finished).toBe(true)
->>>>>>> origin/main
     expect(loadDailyStats()).toMatchObject({ lastPlayed: TODAY, streak: 1, bestScore: 70 })
   })
 
@@ -155,11 +145,7 @@ describe("the daily puzzle is played once a day", () => {
     const store = await openPage()
     await click("Daily")
     await pressStart()
-<<<<<<< HEAD
     const words = createRound({ ...loadRounds()[TODAY], foundWords: ["reef"], score: 40 })
-=======
-    const words = createRound({ ...loadDailyRounds()[TODAY], foundWords: ["reef"], score: 40 })
->>>>>>> origin/main
 
     saveRound(words)
     await act(async () => window.dispatchEvent(new StorageEvent("storage", { key: ROUNDS_KEY })))

@@ -20,12 +20,8 @@ interface GameOverModalProps {
   foundWords: string[]
   objectives: Objective[]
   onResetGame: () => void
-<<<<<<< HEAD
   onDealRandom: () => void
   onChooseAnother: () => void
-=======
-  onPlayHourly: () => void
->>>>>>> origin/main
   onShowPastDays: () => void
   onShare: () => void
   puzzleDate: string
@@ -37,12 +33,8 @@ export default function GameOverModal({
   foundWords,
   objectives,
   onResetGame,
-<<<<<<< HEAD
   onDealRandom,
   onChooseAnother,
-=======
-  onPlayHourly,
->>>>>>> origin/main
   onShowPastDays,
   onShare,
   puzzleDate,
@@ -144,7 +136,6 @@ export default function GameOverModal({
     onResetGame()
   }
 
-<<<<<<< HEAD
   const mainAction =
     puzzleMode === "past"
       ? { label: "Play Another Day", onClick: onShowPastDays }
@@ -153,15 +144,6 @@ export default function GameOverModal({
         : isPlayedOut
           ? { label: "Play a Random Puzzle", onClick: onDealRandom }
           : { label: "Play Again", onClick: handlePlayAgain }
-=======
-  // A day's puzzle is played once, so its results lead to another puzzle
-  const mainAction =
-    puzzleMode === "past"
-      ? { label: "Play Another Day", onClick: onShowPastDays }
-      : isPlayedOut
-        ? { label: "Play the Hourly Puzzle", onClick: onPlayHourly }
-        : { label: "Play Again", onClick: handlePlayAgain }
->>>>>>> origin/main
 
   return (
     <div
@@ -222,25 +204,16 @@ export default function GameOverModal({
             <div className="p-5 text-center">
               <div className="mb-4">
                 <h2 className="text-2xl font-bold text-white">Game Over</h2>
-<<<<<<< HEAD
                 {!isClockMode(puzzleMode) ? (
                   <p className="text-sm text-white">
                     {puzzleMode === "past" && "Daily puzzle for "}
                     {formatPuzzleDate(puzzleDate)}
                   </p>
-=======
-                {puzzleMode === "past" ? (
-                  <p className="text-sm text-white">Daily puzzle for {formatPuzzleDate(puzzleDate)}</p>
->>>>>>> origin/main
                 ) : (
                   <div className="flex items-center justify-center gap-2 text-white text-sm">
                     <Clock size={14} className="text-amber-400" />
                     <p>
-<<<<<<< HEAD
                       Next {puzzleMode} puzzle in {formatCountdown(msRemaining)}
-=======
-                      {isPlayedOut ? "Next daily puzzle in" : "Next puzzle in"} {formatCountdown(msRemaining)}
->>>>>>> origin/main
                     </p>
                   </div>
                 )}

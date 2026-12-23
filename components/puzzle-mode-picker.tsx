@@ -13,11 +13,7 @@ const MODES: { mode: ClockMode; label: string }[] = [
 ]
 
 const buttonStyle = (isChosen: boolean): string =>
-<<<<<<< HEAD
   `min-h-11 min-w-16 rounded-md px-2 text-sm font-medium transition-colors sm:min-w-24 sm:px-4 ${
-=======
-  `min-h-11 min-w-20 rounded-md px-3 text-sm font-medium transition-colors sm:min-w-24 sm:px-4 ${
->>>>>>> origin/main
     isChosen ? "bg-amber-600 text-white" : "text-sky-100 hover:bg-sky-800"
   }`
 
@@ -25,20 +21,13 @@ interface PuzzleModePickerProps {
   mode: PuzzleMode
   onChange: (mode: ClockMode) => void
   onShowPastDays: () => void
-<<<<<<< HEAD
   onDealRandom: () => void
-=======
->>>>>>> origin/main
   /** Said under the buttons, such as why the daily puzzle did not open. */
   notice?: string
 }
 
 /** Chooses the puzzle before a round, and shows the daily streak. */
-<<<<<<< HEAD
 export default function PuzzleModePicker({ mode, onChange, onShowPastDays, onDealRandom, notice }: PuzzleModePickerProps) {
-=======
-export default function PuzzleModePicker({ mode, onChange, onShowPastDays, notice }: PuzzleModePickerProps) {
->>>>>>> origin/main
   const [streak, setStreak] = useState(0)
 
   // Read after mounting: the server has no saved stats to render.
@@ -70,7 +59,6 @@ export default function PuzzleModePicker({ mode, onChange, onShowPastDays, notic
         >
           Past Days
         </button>
-<<<<<<< HEAD
         <button
           type="button"
           aria-pressed={mode === "random"}
@@ -79,8 +67,6 @@ export default function PuzzleModePicker({ mode, onChange, onShowPastDays, notic
         >
           Random
         </button>
-=======
->>>>>>> origin/main
       </div>
       <p role="status" className="px-4 text-center text-sm text-amber-300 empty:hidden">
         {notice}
