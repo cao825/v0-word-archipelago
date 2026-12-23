@@ -2,7 +2,6 @@ import type React from "react"
 import type { Metadata, Viewport } from "next"
 import { Inter } from "next/font/google"
 import "./globals.css"
-import { Toaster } from "@/components/ui/toaster"
 import { SITE_URL } from "@/lib/site-config"
 
 const inter = Inter({
@@ -74,7 +73,6 @@ export default function RootLayout({
     <html lang="en">
       <body className={`${inter.variable} font-sans`}>
         {children}
-        <Toaster />
       </body>
     </html>
   )
