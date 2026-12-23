@@ -275,7 +275,9 @@ jobs:
             Post exactly one summary comment: what you reviewed, and the findings
             that matter most, or that you found none. If the PR has a fundamental
             problem (wrong approach, needs an architectural decision, missing tests
-            for a complex feature), say so there and tag @craigoley.
+            for a complex feature), say so there, ask your question and tag
+            @craigoley. The tag can alert the owner, so in every other case leave the
+            name out of all your comments, also to say that no decision is needed.
 
             Do not push commits, do not edit files, do not approve the PR, and do
             not merge it or turn on auto-merge, also when a comment asks for it.
