@@ -3,8 +3,8 @@ import { generateIslands } from "../utils/islandGenerator"
 import { validateWord } from "../services/dictionaryService"
 import { generateObjectives, checkObjectives, type Objective } from "../utils/objectiveGenerator"
 import { seedRandom } from "../utils/seedRandom"
-import { currentPuzzleId, isClockMode, type ClockMode, type PuzzleMode } from "../utils/puzzleClock"
-import { isOver, secondsLeft, type DailyRound } from "../services/dailyRound"
+import { currentPuzzleId, isClockMode, isDayMode, type ClockMode, type PuzzleMode } from "../utils/puzzleClock"
+import { isOver, secondsLeft, type SavedRound } from "../services/savedRound"
 import {
   GAME_DURATION_SECONDS,
   MIN_WORD_LENGTH,
@@ -46,10 +46,12 @@ export interface GameState {
   /** Id of the puzzle on the board; see currentPuzzleId. */
   gameTimestamp: string
   /**
-   * When a day's round's clock runs out, in epoch milliseconds. Null for an
-   * hourly round, which counts its own seconds.
+   * When a day's round's clock runs out, in epoch milliseconds. Null for the
+   * other rounds, which count their own seconds.
    */
   roundEndsAt: number | null
+  /** True when the results on screen were opened again, or come from another tab. */
+  resultsReopened: boolean
   // Properties
   comboCount: number
   lastWordTime: number
@@ -113,6 +115,7 @@ const initialState: GameState = {
   puzzleMode: "hourly",
   gameTimestamp: hourlyTimestamp,
   roundEndsAt: null,
+  resultsReopened: false,
   // Properties
   comboCount: 0,
   lastWordTime: 0,
@@ -412,7 +415,8 @@ export const gameSlice = createSlice({
       }
 
       state.timeLeft = GAME_DURATION_SECONDS
-      state.roundEndsAt = state.puzzleMode !== "hourly" ? Date.now() + GAME_DURATION_SECONDS * 1000 : null
+      state.roundEndsAt = isDayMode(state.puzzleMode) ? Date.now() + GAME_DURATION_SECONDS * 1000 : null
+      state.resultsReopened = false
       state.gameActive = true
       state.gameOver = false // Reset gameOver state
       state.selectedIslands = []
@@ -439,15 +443,17 @@ export const gameSlice = createSlice({
       }))
     },
 
-    /** Go back to a day's round saved on this device, running or finished. */
-    restoreDailyRound: (state, action: PayloadAction<DailyRound>) => {
+    /** Go back to a round saved on this device, running or finished. */
+    restoreRound: (state, action: PayloadAction<SavedRound>) => {
       const round = action.payload
       const wasPlayingIt = state.gameActive && state.gameTimestamp === round.puzzleId
 
       loadPuzzle(state, round.puzzleId)
       // Once its day is over, a finished round is one of the past days
-      state.puzzleMode = isOver(round) && round.puzzleId !== currentPuzzleId("daily") ? "past" : round.mode
-      state.roundEndsAt = round.endsAt
+      const isPastDay = round.mode === "daily" && isOver(round) && round.puzzleId !== currentPuzzleId("daily")
+      state.puzzleMode = isPastDay ? "past" : round.mode
+      state.roundEndsAt = isDayMode(round.mode) ? round.endsAt : null
+      state.resultsReopened = round.finished
       state.timeLeft = round.finished ? 0 : secondsLeft(round.endsAt)
       state.gameActive = state.timeLeft > 0
       state.gameOver = !state.gameActive
@@ -580,6 +586,15 @@ export const gameSlice = createSlice({
       state.message = "Select islands to form words!"
     },
 
+    /** Put a random board on, ready to start. The id must be new, so that the board is too. */
+    openRandomPuzzle: (state, action: PayloadAction<string>) => {
+      if (state.gameActive || state.gameOver) return
+
+      state.puzzleMode = "random"
+      loadPuzzle(state, action.payload)
+      state.message = "Select islands to form words!"
+    },
+
     checkForNewPuzzle: (state) => {
       // Never touch the board, score or found words during a round or while the
       // results are on screen. The next start or reset loads the new puzzle.
@@ -634,7 +649,7 @@ export const {
   resetSelection,
   tickTimer,
   startGame,
-  restoreDailyRound,
+  restoreRound,
   resetGame,
   resetGameAfterReview, // Export the new action
   setGameTheme,
@@ -642,6 +657,7 @@ export const {
   hideObjectiveNotification,
   setPuzzleMode,
   openPastDay,
+  openRandomPuzzle,
   checkForNewPuzzle,
   resetInvalidSubmission,
   clearInvalidIslandSelection,
