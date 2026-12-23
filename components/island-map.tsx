@@ -25,6 +25,17 @@ interface IslandMapProps {
   gameActive: boolean // Make sure this prop is required
 }
 
+// Marks for the islands (and their links) that can come next after a pick
+const NEXT_PICK_RING_SCALE = 1.15
+const NEXT_PICK_RING_WIDTH = 3
+const NEXT_PICK_RING_GLOW = 6
+const NEXT_PICK_RING_COLOR = "rgba(224, 242, 254, 0.8)"
+const NEXT_PICK_GLOW_COLOR = "#e0f2fe"
+const NEXT_LINK_COLOR = "rgba(255, 255, 255, 0.85)"
+const NEXT_LINK_WIDTH = 2.5
+const LINK_COLOR = "rgba(255, 255, 255, 0.3)"
+const LINK_WIDTH = 1.5
+
 // Interface for storing island shapes
 interface IslandShape {
   points: { x: number; y: number }[]
@@ -445,8 +456,8 @@ export default function IslandMap({
                 ((island.id === lastPicked && availablePicks.has(connectedId)) ||
                   (connectedId === lastPicked && availablePicks.has(island.id)))
               ctx.setLineDash([3, 3])
-              ctx.strokeStyle = isNextConnection ? "rgba(255, 255, 255, 0.85)" : "rgba(255, 255, 255, 0.3)"
-              ctx.lineWidth = isNextConnection ? 2.5 : 1.5
+              ctx.strokeStyle = isNextConnection ? NEXT_LINK_COLOR : LINK_COLOR
+              ctx.lineWidth = isNextConnection ? NEXT_LINK_WIDTH : LINK_WIDTH
               ctx.shadowBlur = 0
             }
 
@@ -471,11 +482,11 @@ export default function IslandMap({
       if (roundActive && availablePicks.has(island.id)) {
         ctx.save()
         ctx.beginPath()
-        ctx.arc(island.position.x, island.position.y, island.size * 1.15, 0, Math.PI * 2)
-        ctx.strokeStyle = "rgba(224, 242, 254, 0.8)"
-        ctx.lineWidth = 3
-        ctx.shadowColor = "#e0f2fe"
-        ctx.shadowBlur = 6
+        ctx.arc(island.position.x, island.position.y, island.size * NEXT_PICK_RING_SCALE, 0, Math.PI * 2)
+        ctx.strokeStyle = NEXT_PICK_RING_COLOR
+        ctx.lineWidth = NEXT_PICK_RING_WIDTH
+        ctx.shadowColor = NEXT_PICK_GLOW_COLOR
+        ctx.shadowBlur = NEXT_PICK_RING_GLOW
         ctx.stroke()
         ctx.restore()
       }
