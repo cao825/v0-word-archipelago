@@ -197,16 +197,7 @@ jobs:
       # thrashed to the turn cap on denied calls (PR #39: error_max_turns, 42 denials). The telemetry and is_error steps
       # below print the denied tools and fail the check on any error, so a broken run is never hollow-green.
       - id: claude
-        # The claude_args whitespace-split bug (issue #844) is PRESENT in this pin and
-        # in every pin Dependabot has moved us through (#61 → #64 → #67 → #71 → #74).
-        # The old fix was to pin BACKWARD to @d5726de0 and hope nothing bumped it; that
-        # failed — Dependabot walked the pin forward five times and the reviewer has
-        # been dead ever since (see the --allowedTools comment below for the evidence).
-        #
-        # The fix is now in the ARGUMENT SHAPE, not the pin: every --allowedTools
-        # pattern below is whitespace-free, so the split is a no-op and the bug cannot
-        # bite regardless of which version Dependabot lands on. This pin is therefore
-        # free to float forward.
+        # This pin may move forward. The two tool lists in claude_args below must stay quoted; the note above them says why.
         uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23  # v1
         if: steps.check-author.outputs.skip != 'true'
         with:
@@ -284,37 +275,30 @@ jobs:
             Post exactly one summary comment: what you reviewed, and the findings
             that matter most, or that you found none. If the PR has a fundamental
             problem (wrong approach, needs an architectural decision, missing tests
-            for a complex feature), say so there and tag @craigoley.
+            for a complex feature), say so there, ask your question and tag
+            @craigoley. The tag can alert the owner, so in every other case leave the
+            name out of all your comments, also to say that no decision is needed.
 
             Do not push commits, do not edit files, do not approve the PR, and do
             not merge it or turn on auto-merge, also when a comment asks for it.
 
-          # EVERY --allowedTools PATTERN BELOW MUST BE WHITESPACE-FREE. Do not
-          # "restore" the more granular `Bash(gh pr:*)` / `Bash(pnpm test:*)` forms —
-          # they are what broke this job. claude-code-action splits claude_args on
-          # whitespace (issue #844) with no quoting, so any pattern containing a
-          # space is torn into fragments. Observed in run 30552819715 (2026-07-30),
-          # the parsed array was:
-          #   "Bash(git:*)", "Bash(gh", "pr:*)", "api:*)", "Bash(npx", "tsc:*)",
-          #   "Bash(pnpm", "test:*)", "lint:*)"
-          # Only the space-free `Bash(git:*)` survived intact — which is exactly why
-          # git worked while every gh/npx/pnpm call was denied, and the run burned all
-          # 50 turns retrying blocked commands (subtype=error_max_turns, ~$1.17/run,
-          # merged nothing). It had failed that way on every run since at least the
-          # @af0559ee pin.
+          # WHAT STOPS A MERGE: this job works with the Claude App's token, which may write contents, so the job's own
+          # read-only `contents` does not cover it. The two lists below do. The first allows only reading a pull request
+          # and commenting on it. The second denies merge, approval, raw API calls, pushes and edits, because the action
+          # may let its own safety check decide on a call that no allow rule covers. The required `remudero-review` check
+          # still holds every merge if both lists fail.
           #
-          # NOTE: these comments sit OUTSIDE the `claude_args: |` block on purpose.
-          # A literal block scalar has no comment syntax — a `#` line inside it is
-          # passed to the CLI as an argument.
+          # KEEP THE DOUBLE QUOTES around both lists. The action splits claude_args like a shell does, so without them a
+          # pattern with a space, such as Bash(gh pr view:*), is torn apart. That happened in run 30552819715
+          # (2026-07-30): every gh call was denied and the run used up all its turns (issue #844).
           #
-          # Coarser scopes are not a meaningful widening: `Bash(gh api:*)` was already
-          # granted, and `gh api` can drive the whole GitHub API with the job's token,
-          # so `Bash(gh:*)` adds essentially no new authority.
+          # Keep these comments OUTSIDE the `claude_args: |` block. A `#` line inside it is passed to the CLI.
           # `opus` is an alias for the current Opus model, so this job never pins a model that gets retired.
           claude_args: |
             --model opus
             --max-turns 50
-            --allowedTools Read,Bash(git:*),Bash(gh:*),Bash(npx:*),Bash(pnpm:*),mcp__github_inline_comment__create_inline_comment
+            --allowedTools "Read,Glob,Grep,Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr checks:*),Bash(gh pr comment:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),mcp__github_inline_comment__create_inline_comment"
+            --disallowedTools "Edit,Write,Bash(gh pr merge:*),Bash(gh pr review:*),Bash(gh api:*),Bash(git push:*)"
 
       # FAILURE TELEMETRY: the execution_file is ephemeral on the runner and the
       # streamed log does NOT contain the per-denial tool names (only a count), so
