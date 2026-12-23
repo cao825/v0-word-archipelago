@@ -1,13 +1,16 @@
 import { configureStore } from "@reduxjs/toolkit"
 import { act } from "react"
 import { Provider } from "react-redux"
+import GameBoard from "../components/game-board"
 import IslandButtons from "../components/island-buttons"
-import IslandMap from "../components/island-map"
 import { nextPicks } from "../lib/services/boardNavigation"
-import gameReducer, { gameSlice, selectIsland, tickTimer, type Island } from "../lib/slices/gameSlice"
+import gameReducer, { gameSlice, selectIsland, type Island } from "../lib/slices/gameSlice"
 import { mount, unmountAll } from "./mount"
 
-vi.mock("framer-motion", () => ({ useReducedMotion: () => true }))
+vi.mock("framer-motion", async (importOriginal) => ({
+  ...await importOriginal<typeof import("framer-motion")>(),
+  useReducedMotion: () => true,
+}))
 
 const islands: Island[] = [
   { id: "c", letter: "C", position: { x: 100, y: 100 }, size: 30, connections: ["a"] },
@@ -20,6 +23,7 @@ const activeGame = { ...gameSlice.getInitialState(), islands, gameActive: true }
 afterEach(() => {
   unmountAll()
   vi.restoreAllMocks()
+  vi.useRealTimers()
 })
 
 it("WORDISLES-T7 the next picks are the unused islands linked to the last pick", () => {
@@ -50,6 +54,7 @@ it("WORDISLES-T7 a pick that is not linked is still refused", () => {
 })
 
 it("WORDISLES-T7 the canvas marks the available islands and links only during play", async () => {
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] })
   const canvas = document.createElement("canvas")
   const context = canvas.getContext("2d")!
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(context)
@@ -71,20 +76,31 @@ it("WORDISLES-T7 the canvas marks the available islands and links only during pl
     }
   })
 
-  const initial = { ...activeGame, timeLeft: 1 }
-  const game = gameReducer(gameReducer(initial, selectIsland("c")), selectIsland("a"))
+  const game = { ...activeGame, timeLeft: 1 }
   const store = configureStore({ reducer: { game: gameReducer }, preloadedState: { game } })
   await mount(
     <Provider store={store}>
-      <IslandMap islands={islands} selectedIslands={game.selectedIslands} onIslandClick={vi.fn()} gameActive />
+      <GameBoard />
     </Provider>,
   )
+  expect(rings).toEqual([])
+  expect(brightLinks).toEqual([])
+
+  const pick = (label: string) =>
+    act(async () => document.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!.click())
+  await pick("C, linked to A")
+  expect(rings).toEqual([[100, 200]])
+  expect(brightLinks).toEqual([[100, 100, 100, 200]])
+
+  await pick("A, 2 times points, linked to S, C, T, can come next")
+  expect(store.getState().game.selectedIslands).toEqual(["c", "a"])
   expect(rings).toEqual([[200, 100], [200, 200]])
   expect(brightLinks).toEqual([[200, 100, 100, 200], [100, 200, 200, 200]])
 
   await act(async () => {
-    store.dispatch(tickTimer())
+    await vi.advanceTimersByTimeAsync(1000)
   })
+  expect(store.getState().game.gameActive).toBe(false)
   expect(store.getState().game.selectedIslands).toEqual(["c", "a"])
   expect(rings).toEqual([])
   expect(brightLinks).toEqual([])
