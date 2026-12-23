@@ -4,6 +4,7 @@ import { validateWord } from "../services/dictionaryService"
 import { generateObjectives, checkObjectives, type Objective } from "../utils/objectiveGenerator"
 import { seedRandom } from "../utils/seedRandom"
 import { currentPuzzleId, type PuzzleMode } from "../utils/puzzleClock"
+import { secondsLeft, type DailyRound } from "../services/dailyRound"
 import {
   GAME_DURATION_SECONDS,
   MIN_WORD_LENGTH,
@@ -30,7 +31,7 @@ export type { Objective }
 
 export type GameTheme = "tropical" | "sunset" | "stormy" | "volcanic"
 
-interface GameState {
+export interface GameState {
   islands: Island[]
   selectedIslands: string[]
   foundWords: string[]
@@ -44,6 +45,11 @@ interface GameState {
   puzzleMode: PuzzleMode
   /** Id of the puzzle on the board; see currentPuzzleId. */
   gameTimestamp: string
+  /**
+   * When a daily round's clock runs out, in epoch milliseconds. Null for an
+   * hourly round, which counts its own seconds.
+   */
+  roundEndsAt: number | null
   // Properties
   comboCount: number
   lastWordTime: number
@@ -106,6 +112,7 @@ const initialState: GameState = {
   message: "Select islands to form words!",
   puzzleMode: "hourly",
   gameTimestamp: hourlyTimestamp,
+  roundEndsAt: null,
   // Properties
   comboCount: 0,
   lastWordTime: 0,
@@ -143,18 +150,18 @@ const initialState: GameState = {
   preserveFinalState: false,
 }
 
-// Swap in the current puzzle for the chosen mode if another one is on the board.
-// Returns true when the puzzle changed.
-const loadCurrentPuzzle = (state: GameState): boolean => {
-  const currentTimestamp = currentPuzzleId(state.puzzleMode)
-  if (currentTimestamp === state.gameTimestamp) return false
+// Swap in a puzzle if another one is on the board. Returns true when the puzzle changed.
+const loadPuzzle = (state: GameState, puzzleId: string): boolean => {
+  if (puzzleId === state.gameTimestamp) return false
 
-  const puzzle = createPuzzle(currentTimestamp)
+  const puzzle = createPuzzle(puzzleId)
   state.islands = puzzle.islands
   state.objectives = puzzle.objectives
-  state.gameTimestamp = currentTimestamp
+  state.gameTimestamp = puzzleId
   return true
 }
+
+const loadCurrentPuzzle = (state: GameState): boolean => loadPuzzle(state, currentPuzzleId(state.puzzleMode))
 
 export const gameSlice = createSlice({
   name: "game",
@@ -384,7 +391,8 @@ export const gameSlice = createSlice({
 
     tickTimer: (state) => {
       if (state.gameActive && state.timeLeft > 0) {
-        state.timeLeft -= 1
+        // The daily clock keeps running while the page is closed or asleep
+        state.timeLeft = state.roundEndsAt === null ? state.timeLeft - 1 : secondsLeft(state.roundEndsAt)
 
         if (state.timeLeft === 0) {
           state.gameActive = false
@@ -403,6 +411,7 @@ export const gameSlice = createSlice({
       }
 
       state.timeLeft = GAME_DURATION_SECONDS
+      state.roundEndsAt = state.puzzleMode === "daily" ? Date.now() + GAME_DURATION_SECONDS * 1000 : null
       state.gameActive = true
       state.gameOver = false // Reset gameOver state
       state.selectedIslands = []
@@ -429,7 +438,39 @@ export const gameSlice = createSlice({
       }))
     },
 
+    /** Go back to the daily round saved on this device, running or finished. */
+    restoreDailyRound: (state, action: PayloadAction<DailyRound>) => {
+      const round = action.payload
+      const wasPlayingIt = state.gameActive && state.gameTimestamp === round.puzzleId
+
+      loadPuzzle(state, round.puzzleId)
+      state.puzzleMode = "daily"
+      state.roundEndsAt = round.endsAt
+      state.timeLeft = round.finished ? 0 : secondsLeft(round.endsAt)
+      state.gameActive = state.timeLeft > 0
+      state.gameOver = !state.gameActive
+      state.preserveFinalState = state.gameOver
+      state.score = round.score
+      state.foundWords = round.foundWords
+      state.bonusWords = round.bonusWords
+      state.comboCount = round.comboCount
+      state.lastWordTime = round.lastWordTime
+      state.completedObjectives = round.completedObjectives
+      state.objectives = state.objectives.map((objective) => ({
+        ...objective,
+        completed: round.completedObjectives.includes(objective.id),
+      }))
+      state.allObjectivesCompleted = state.objectives.every((objective) => objective.completed)
+      // Another tab's word must not clear the letters picked in this one
+      if (!wasPlayingIt) state.selectedIslands = []
+      state.successfulSubmission = false
+      state.message = state.gameActive ? "Welcome back! Your daily puzzle is still running." : "Time's up!"
+    },
+
     resetGame: (state) => {
+      // A daily puzzle is played once, so its round can't be restarted
+      if (state.gameActive && state.roundEndsAt !== null) return
+
       // Only reset the game state if we're not preserving the final state
       // or if we're explicitly resetting after game over
       if (!state.preserveFinalState || state.gameEndedButNotReset) {
@@ -580,6 +621,7 @@ export const {
   resetSelection,
   tickTimer,
   startGame,
+  restoreDailyRound,
   resetGame,
   resetGameAfterReview, // Export the new action
   setGameTheme,

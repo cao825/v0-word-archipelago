@@ -10,7 +10,8 @@ a user can see, do or rely on. If nothing here is worth building next, plan noth
 ## Decided
 
 1. **One puzzle that everyone shares.** All players get the same board at the same moment, and one daily puzzle with a
-   streak brings them back. The streak and best score stay on the device.
+   streak brings them back. The daily puzzle is played once a day. The streak, best score and day's round stay on the
+   device.
 2. **A round that feels fair.** Real words are accepted and nonsense is not, every goal can be reached on its board, the
    results show the word that scored most, and each leaderboard ranks scores from its own period.
 3. **Learned in the first round.** A new player understands how islands connect and scores a word without help, by touch,

@@ -6,7 +6,8 @@ import { motion, AnimatePresence } from "framer-motion"
 
 interface FloatingGameControlsProps {
   onStartGame: () => void
-  onResetGame: () => void
+  /** Left out when the round can't be restarted. */
+  onResetGame?: () => void
   onOpenSettings: () => void
   gameActive: boolean
 }
@@ -21,6 +22,8 @@ export default function FloatingGameControls({ onStartGame, onResetGame, gameAct
 
   // If game is active, show only a minimal reset button
   if (gameActive) {
+    if (!onResetGame) return null
+
     return (
       <motion.div
         initial={{ opacity: 0, scale: 0.8 }}

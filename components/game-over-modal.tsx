@@ -12,13 +12,14 @@ import { useSelector, useDispatch } from "react-redux"
 import type { RootState } from "@/lib/store"
 import { resetGameAfterReview } from "@/lib/slices/gameSlice"
 import { useDialogFocus } from "@/lib/hooks/use-dialog-focus"
-import { formatCountdown, msUntilNextPuzzle, type PuzzleMode } from "@/lib/utils/puzzleClock"
+import { currentPuzzleId, formatCountdown, msUntilNextPuzzle, type PuzzleMode } from "@/lib/utils/puzzleClock"
 
 interface GameOverModalProps {
   score: number
   foundWords: string[]
   objectives: Objective[]
   onResetGame: () => void
+  onPlayHourly: () => void
   onShare: () => void
   puzzleDate: string
   puzzleMode: PuzzleMode
@@ -29,11 +30,16 @@ export default function GameOverModal({
   foundWords,
   objectives,
   onResetGame,
+  onPlayHourly,
   onShare,
   puzzleDate,
   puzzleMode,
 }: GameOverModalProps) {
   const [msRemaining, setMsRemaining] = useState(() => msUntilNextPuzzle(puzzleMode))
+
+  // The daily puzzle is played once, so its results stay up until the next one is out.
+  // The countdown renders this again every second.
+  const isPlayedOut = puzzleMode === "daily" && puzzleDate === currentPuzzleId("daily")
 
   const [isVisible, setIsVisible] = useState(false)
   const [showScoreSubmission, setShowScoreSubmission] = useState(false)
@@ -183,7 +189,7 @@ export default function GameOverModal({
                 <div className="flex items-center justify-center gap-2 text-white text-sm">
                   <Clock size={14} className="text-amber-400" />
                   <p>
-                    Next puzzle in {formatCountdown(msRemaining)}
+                    {isPlayedOut ? "Next daily puzzle in" : "Next puzzle in"} {formatCountdown(msRemaining)}
                   </p>
                 </div>
               </div>
@@ -255,10 +261,10 @@ export default function GameOverModal({
 
               <div className="flex flex-col gap-4 mt-6">
                 <button
-                  onClick={handlePlayAgain}
+                  onClick={isPlayedOut ? onPlayHourly : handlePlayAgain}
                   className="w-full py-3 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-md transition-colors duration-200 flex items-center justify-center"
                 >
-                  <span className="mr-2">Play Again</span>
+                  <span className="mr-2">{isPlayedOut ? "Play the Hourly Puzzle" : "Play Again"}</span>
                   <svg
                     xmlns="http://www.w3.org/2000/svg"
                     width="20"

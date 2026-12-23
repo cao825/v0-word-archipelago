@@ -63,6 +63,11 @@ it("WORDISLES-T8 the results screen lists the longest words on this board", asyn
     </Provider>,
   )
   await act(async () => {
+    await vi.dynamicImportSettled()
+  })
+  // Not even in the page's hidden parts while the round is on
+  expect(pageText()).not.toContain("SERAC")
+  await act(async () => {
     store.dispatch(tickTimer())
   })
   await act(async () => {
@@ -93,7 +98,9 @@ it("WORDISLES-T8 the results screen lists the longest words on this board", asyn
 it("WORDISLES-T8 a newly found word is marked without searching the board again", async () => {
   const store = configureStore({
     reducer: { game: gameReducer },
-    preloadedState: { game: { ...gameReducer(undefined, { type: "test/init" }), islands: createLine("CARES") } },
+    preloadedState: {
+      game: { ...gameReducer(undefined, { type: "test/init" }), islands: createLine("CARES"), gameOver: true },
+    },
   })
   let findCare = () => {}
   function Results() {
