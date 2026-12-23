@@ -7,6 +7,7 @@ import { motion, AnimatePresence } from "framer-motion"
 import ScoreSubmission from "./score-submission"
 import ShareResults from "./share-results"
 import DailyResult from "./daily-result"
+import MissedWords from "./missed-words"
 import { useSelector, useDispatch } from "react-redux"
 import type { RootState } from "@/lib/store"
 import { resetGameAfterReview } from "@/lib/slices/gameSlice"
@@ -249,6 +250,8 @@ export default function GameOverModal({
                   </div>
                 </motion.div>
               )}
+
+              <MissedWords foundWords={foundWords} />
 
               <div className="flex flex-col gap-4 mt-6">
                 <button

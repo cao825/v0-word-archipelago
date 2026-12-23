@@ -1,3 +1,4 @@
+import { MIN_WORD_LENGTH } from "../constants"
 import type { Island } from "../slices/gameSlice"
 import { hasWordStartingWith, validateWord } from "./dictionaryService"
 
@@ -29,4 +30,18 @@ export function findBoardWords(islands: Island[]): string[] {
   for (const island of islands) visit(island, "")
 
   return [...words]
+}
+
+export function longestBoardWords(
+  islands: Island[],
+  foundWords: string[],
+  count: number,
+): { word: string; found: boolean }[] {
+  const found = new Set(foundWords.map((word) => word.toLowerCase()))
+
+  return findBoardWords(islands)
+    .filter((word) => word.length >= MIN_WORD_LENGTH)
+    .sort((a, b) => b.length - a.length || a.localeCompare(b))
+    .slice(0, count)
+    .map((word) => ({ word, found: found.has(word) }))
 }
