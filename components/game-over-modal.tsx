@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useMemo, useRef } from "react"
 import { Trophy, Clock, ArrowLeft } from "lucide-react"
-import type { Objective } from "@/lib/slices/gameSlice"
+import type { BestWord, Objective } from "@/lib/slices/gameSlice"
 import { motion, AnimatePresence } from "framer-motion"
 import ScoreSubmission from "./score-submission"
 import ShareResults from "./share-results"
@@ -18,6 +18,7 @@ import { formatPuzzleDate } from "@/lib/utils/puzzleDate"
 interface GameOverModalProps {
   score: number
   foundWords: string[]
+  bestWord: BestWord | null
   objectives: Objective[]
   onResetGame: () => void
   onDealRandom: () => void
@@ -31,6 +32,7 @@ interface GameOverModalProps {
 export default function GameOverModal({
   score,
   foundWords,
+  bestWord,
   objectives,
   onResetGame,
   onDealRandom,
@@ -83,21 +85,10 @@ export default function GameOverModal({
     return () => clearInterval(interval)
   }, [puzzleMode])
 
-  // Find longest word and highest scoring word
-  const gameStats = useMemo(() => {
-    if (foundWords.length === 0) return { longestWord: "", highestScoringWord: "" }
-
-    const longestWord = [...foundWords].sort((a, b) => b.length - a.length)[0]
-
-    // Simple scoring: word length * 10 (this is a simplification)
-    const highestScoringWord = [...foundWords].sort((a, b) => b.length - a.length)[0]
-
-    return {
-      longestWord: longestWord.toUpperCase(),
-      highestScoringWord: highestScoringWord.toUpperCase(),
-      wordLength: longestWord.length,
-    }
-  }, [foundWords])
+  const longestWord = useMemo(
+    () => [...foundWords].sort((a, b) => b.length - a.length)[0] ?? "",
+    [foundWords],
+  )
 
   // Check if score qualifies for leaderboard - only check once when component mounts
   useEffect(() => {
@@ -271,13 +262,17 @@ export default function GameOverModal({
                   <h3 className="text-sm font-medium text-white mb-2">Game Highlights</h3>
                   <div className="grid grid-cols-2 gap-2 text-sm">
                     <div className="bg-slate-700/70 p-2 rounded">
-                      <div className="text-amber-300 font-bold">{gameStats.longestWord}</div>
-                      <div className="text-slate-200 text-xs">Longest Word ({gameStats.wordLength} letters)</div>
+                      <div className="text-amber-300 font-bold">{longestWord.toUpperCase()}</div>
+                      <div className="text-slate-200 text-xs">Longest Word ({longestWord.length} letters)</div>
                     </div>
-                    <div className="bg-slate-700/70 p-2 rounded">
-                      <div className="text-amber-300 font-bold">{gameStats.highestScoringWord}</div>
-                      <div className="text-slate-200 text-xs">Highest Points</div>
-                    </div>
+                    {bestWord && (
+                      <div className="bg-slate-700/70 p-2 rounded">
+                        <div className="text-amber-300 font-bold">
+                          {bestWord.word.toUpperCase()} <span className="text-slate-200 font-normal">({bestWord.points} points)</span>
+                        </div>
+                        <div className="text-slate-200 text-xs">Highest Points</div>
+                      </div>
+                    )}
                   </div>
                 </motion.div>
               )}
