@@ -6,6 +6,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { X } from "lucide-react"
+import { KEYBOARD_HELP } from "@/components/island-buttons"
 import { useDialogFocus } from "@/lib/hooks/use-dialog-focus"
 import type { GameTheme } from "@/lib/slices/gameSlice"
 
@@ -184,6 +185,7 @@ export default function MobileSettingsSheet({ isOpen, onClose, currentTheme, onS
                   <ul className="text-xs text-sky-200 space-y-1 list-disc pl-4">
                     <li>Tap islands to select letters and form words</li>
                     <li>Double-tap the last island to quickly submit a word</li>
+                    <li>{KEYBOARD_HELP}</li>
                     <li>Complete objectives to earn bonus points</li>
                     <li>Build a combo by finding words quickly</li>
                   </ul>

@@ -38,7 +38,7 @@ import {
 } from "@/lib/constants"
 import { Activity } from "react"
 
-import IslandButtons from "./island-buttons"
+import IslandButtons, { KEYBOARD_HELP } from "./island-buttons"
 import IslandMap from "./island-map"
 import ObjectivesList from "./objectives-list"
 import FoundWordsList from "./found-words-list"
@@ -517,6 +517,7 @@ export default function GameBoard() {
                 {GAME_DURATION_SECONDS / 60} minutes.
                 {isDayMode(puzzleMode) && " You can play this puzzle once, and its clock does not stop if you leave."}
               </p>
+              <p className="px-4 pt-2 text-center text-sm text-sky-100">{KEYBOARD_HELP}</p>
             </div>
           )}
 

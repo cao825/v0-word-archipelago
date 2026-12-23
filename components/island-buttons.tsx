@@ -12,6 +12,10 @@ interface IslandButtonsProps {
   onSubmit: () => void
 }
 
+/** The keys that play a word, shown on the start screen and in How to Play, and read out on the board. */
+export const KEYBOARD_HELP =
+  "On a keyboard, the arrow keys move between islands, Space or Enter picks one, Enter on the last letter submits the word, and Escape clears it."
+
 const describe = (island: Island, islands: Island[]) => {
   const links = island.connections.map((id) => islands.find((other) => other.id === id)?.letter).filter(Boolean)
   const multiplier = island.multiplier && island.multiplier > 1 ? `, ${island.multiplier} times points` : ""
@@ -50,7 +54,15 @@ export default function IslandButtons({ islands, selectedIslands, onPick, onSubm
   }
 
   return (
-    <div role="group" aria-label="Letter islands" className="pointer-events-none absolute inset-0">
+    <div
+      role="group"
+      aria-label="Letter islands"
+      aria-describedby="island-keyboard-help"
+      className="pointer-events-none absolute inset-0"
+    >
+      <span id="island-keyboard-help" className="sr-only">
+        {KEYBOARD_HELP}
+      </span>
       {islands.map((island) => (
         <button
           key={island.id}
