@@ -2,7 +2,6 @@
 
 import { useState, useRef, useEffect } from "react"
 import { Check, Copy, Link, Share2 } from "lucide-react"
-import html2canvas from "html2canvas"
 import { useSelector } from "react-redux"
 import type { RootState } from "@/lib/store"
 import { shareRow } from "@/lib/services/shareRow"
@@ -54,6 +53,8 @@ export default function ShareResults({
     if (cardRef.current) {
       const generateImage = async () => {
         try {
+          // Loaded only when a share view opens, so the first board doesn't pay for it
+          const { default: html2canvas } = await import("html2canvas")
           const canvas = await html2canvas(cardRef.current!, {
             backgroundColor: null,
             scale: 2,
