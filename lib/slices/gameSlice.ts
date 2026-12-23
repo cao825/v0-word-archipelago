@@ -3,8 +3,13 @@ import { generateIslands } from "../utils/islandGenerator"
 import { validateWord } from "../services/dictionaryService"
 import { generateObjectives, checkObjectives, type Objective } from "../utils/objectiveGenerator"
 import { seedRandom } from "../utils/seedRandom"
+<<<<<<< HEAD
 import { currentPuzzleId, isClockMode, isDayMode, type ClockMode, type PuzzleMode } from "../utils/puzzleClock"
 import { isOver, secondsLeft, type SavedRound } from "../services/savedRound"
+=======
+import { currentPuzzleId, isClockMode, type ClockMode, type PuzzleMode } from "../utils/puzzleClock"
+import { isOver, secondsLeft, type DailyRound } from "../services/dailyRound"
+>>>>>>> origin/main
 import {
   GAME_DURATION_SECONDS,
   MIN_WORD_LENGTH,
@@ -46,8 +51,13 @@ export interface GameState {
   /** Id of the puzzle on the board; see currentPuzzleId. */
   gameTimestamp: string
   /**
+<<<<<<< HEAD
    * When a day's round's clock runs out, in epoch milliseconds. Null for the
    * other rounds, which count their own seconds.
+=======
+   * When a day's round's clock runs out, in epoch milliseconds. Null for an
+   * hourly round, which counts its own seconds.
+>>>>>>> origin/main
    */
   roundEndsAt: number | null
   /** True when the results on screen were opened again, or come from another tab. */
@@ -413,8 +423,12 @@ export const gameSlice = createSlice({
       state.foundWords = []
       state.score = 0
       state.timeLeft = GAME_DURATION_SECONDS
+<<<<<<< HEAD
       state.roundEndsAt = isDayMode(state.puzzleMode) ? Date.now() + GAME_DURATION_SECONDS * 1000 : null
       state.resultsReopened = false
+=======
+      state.roundEndsAt = state.puzzleMode !== "hourly" ? Date.now() + GAME_DURATION_SECONDS * 1000 : null
+>>>>>>> origin/main
       state.gameActive = true
       state.gameOver = false // Reset gameOver state
       state.selectedIslands = []
@@ -441,17 +455,27 @@ export const gameSlice = createSlice({
       }))
     },
 
+<<<<<<< HEAD
     /** Go back to a round saved on this device, running or finished. */
     restoreRound: (state, action: PayloadAction<SavedRound>) => {
+=======
+    /** Go back to a day's round saved on this device, running or finished. */
+    restoreDailyRound: (state, action: PayloadAction<DailyRound>) => {
+>>>>>>> origin/main
       const round = action.payload
       const wasPlayingIt = state.gameActive && state.gameTimestamp === round.puzzleId
 
       loadPuzzle(state, round.puzzleId)
       // Once its day is over, a finished round is one of the past days
+<<<<<<< HEAD
       const isPastDay = round.mode === "daily" && isOver(round) && round.puzzleId !== currentPuzzleId("daily")
       state.puzzleMode = isPastDay ? "past" : round.mode
       state.roundEndsAt = isDayMode(round.mode) ? round.endsAt : null
       state.resultsReopened = round.finished
+=======
+      state.puzzleMode = isOver(round) && round.puzzleId !== currentPuzzleId("daily") ? "past" : round.mode
+      state.roundEndsAt = round.endsAt
+>>>>>>> origin/main
       state.timeLeft = round.finished ? 0 : secondsLeft(round.endsAt)
       state.gameActive = state.timeLeft > 0
       state.gameOver = !state.gameActive
@@ -584,6 +608,7 @@ export const gameSlice = createSlice({
       state.message = "Select islands to form words!"
     },
 
+<<<<<<< HEAD
     /** Put a random board on, ready to start. The id must be new, so that the board is too. */
     openRandomPuzzle: (state, action: PayloadAction<string>) => {
       if (state.gameActive || state.gameOver) return
@@ -593,6 +618,8 @@ export const gameSlice = createSlice({
       state.message = "Select islands to form words!"
     },
 
+=======
+>>>>>>> origin/main
     checkForNewPuzzle: (state) => {
       // Never touch the board, score or found words during a round or while the
       // results are on screen. The next start or reset loads the new puzzle.
@@ -655,7 +682,10 @@ export const {
   hideObjectiveNotification,
   setPuzzleMode,
   openPastDay,
+<<<<<<< HEAD
   openRandomPuzzle,
+=======
+>>>>>>> origin/main
   checkForNewPuzzle,
   resetInvalidSubmission,
   clearInvalidIslandSelection,
