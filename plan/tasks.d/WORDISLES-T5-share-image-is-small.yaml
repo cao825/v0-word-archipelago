@@ -3,7 +3,6 @@
   repo: v0-word-archipelago
   type: implement
   status: queued
-  dispatch_hold: true
   attempts: 0
   origin: operator
   verify: auto
@@ -27,6 +26,3 @@
   rationale: |
     Gap: the image is many times larger than a preview needs.
     Settled by lookup: who reads the file? -> app/layout.tsx metadata and the hourly live check (scripts/live-check.sh).
-  note: |
-    HELD on 2026-12-23: core cannot install this repository's dependencies, so the test cannot run and the daemon closed
-    its own pull request #170. Release when the daemon runs with core #23322 (W1-T18049).
