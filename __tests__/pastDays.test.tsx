@@ -3,7 +3,7 @@ import { act } from "react"
 import { Provider } from "react-redux"
 import GameBoard from "../components/game-board"
 import type { SavedRound } from "../lib/services/savedRound"
-import gameReducer, { openPastDay } from "../lib/slices/gameSlice"
+import gameReducer, { openPastDay, startGame } from "../lib/slices/gameSlice"
 import { ROUNDS_KEY, loadRounds, saveRound } from "../lib/utils/roundStorage"
 import { loadDailyStats, saveDailyResult } from "../lib/utils/dailyStatsStorage"
 import { pastDailyIds } from "../lib/utils/puzzleClock"
@@ -113,6 +113,12 @@ describe("past days", () => {
     const store = await openPage()
 
     expect(store.getState().game).toMatchObject({ puzzleMode: "past", gameActive: true, timeLeft: 50, score: 30 })
+  })
+
+  it("starts with no points or words, whatever was on the board before", () => {
+    const board = gameReducer(undefined, openPastDay("2026-12-20"))
+
+    expect(gameReducer({ ...board, score: 50, foundWords: ["tide"] }, startGame())).toMatchObject({ score: 0, foundWords: [] })
   })
 
   it.each(["2026-12-23", "2026-12-24"])("does not open %s as a past day", (day) => {

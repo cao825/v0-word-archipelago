@@ -408,12 +408,10 @@ export const gameSlice = createSlice({
     },
 
     startGame: (state) => {
-      // A round always starts on the current hour's puzzle
-      if (loadCurrentPuzzle(state)) {
-        state.foundWords = []
-        state.score = 0
-      }
-
+      // An hourly or daily round always starts on the puzzle that is current now
+      loadCurrentPuzzle(state)
+      state.foundWords = []
+      state.score = 0
       state.timeLeft = GAME_DURATION_SECONDS
       state.roundEndsAt = isDayMode(state.puzzleMode) ? Date.now() + GAME_DURATION_SECONDS * 1000 : null
       state.resultsReopened = false

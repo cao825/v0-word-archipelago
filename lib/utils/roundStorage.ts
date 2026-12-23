@@ -20,7 +20,8 @@ export function loadRounds(): Record<string, SavedRound> {
 
 /** Save a round, so a reload or another tab finds it. Drops puzzles that can't be opened any more. */
 export function saveRound(round: SavedRound): void {
-  const oldestDay = pastDailyIds(PAST_DAYS_SHOWN).at(-1)!
+  // "" sorts before every day, so nothing is dropped if the list were ever empty
+  const oldestDay = pastDailyIds(PAST_DAYS_SHOWN).at(-1) ?? ""
   const hour = currentPuzzleId("hourly")
   const rounds = Object.entries({ ...loadRounds(), [round.puzzleId]: round }).filter(([id, { mode }]) =>
     mode === "hourly" ? id === hour : id >= oldestDay,
