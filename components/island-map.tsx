@@ -4,8 +4,7 @@ import type React from "react"
 import { useRef, useEffect, useState, useMemo, useCallback } from "react"
 import type { Island } from "../lib/slices/gameSlice"
 import type { GameTheme } from "../lib/slices/gameSlice"
-import { useSpring, animated } from "@react-spring/web"
-import { useReducedMotion } from "framer-motion"
+import { motion, useReducedMotion } from "framer-motion"
 import { useDispatch, useSelector } from "react-redux"
 import { clearInvalidIslandSelection } from "../lib/slices/gameSlice"
 import { nextPicks } from "../lib/services/boardNavigation"
@@ -35,6 +34,34 @@ const NEXT_LINK_COLOR = "rgba(255, 255, 255, 0.85)"
 const NEXT_LINK_WIDTH = 2.5
 const LINK_COLOR = "rgba(255, 255, 255, 0.3)"
 const LINK_WIDTH = 1.5
+
+// The board shakes after a refused word and pulses after a scored one.
+const SHAKE_DISTANCES = [0, -8, 8, -6, 6, -3, 3, 0]
+const SHAKE_SECONDS = 0.4
+const PULSE_SCALE = 1.02
+const PULSE_SECONDS = 0.25
+
+/**
+ * What the board's wrapper animates to. A refused word shakes left and right, smaller each
+ * time, and ends at rest; a scored word swells to 1.02 and back to 1. Players who ask their
+ * device for less motion always get the board at rest.
+ */
+export function boardMotion(invalidSubmission: boolean, successfulSubmission: boolean, reduceMotion: boolean) {
+  if (reduceMotion) return { animate: { x: 0, scale: 1 }, transition: { duration: 0 } }
+  if (invalidSubmission) {
+    return {
+      animate: { x: SHAKE_DISTANCES, scale: 1 },
+      transition: { x: { duration: SHAKE_SECONDS, ease: "easeOut" as const } },
+    }
+  }
+  if (successfulSubmission) {
+    return {
+      animate: { x: 0, scale: [1, PULSE_SCALE, 1] },
+      transition: { scale: { duration: PULSE_SECONDS, ease: "easeOut" as const } },
+    }
+  }
+  return { animate: { x: 0, scale: 1 }, transition: { duration: 0.2 } }
+}
 
 // Interface for storing island shapes
 interface IslandShape {
@@ -66,7 +93,6 @@ export default function IslandMap({
   const [lastTapTime, setLastTapTime] = useState(0)
   const [lastTapIsland, setLastTapIsland] = useState<string | null>(null)
   const [isMobile, setIsMobile] = useState(false)
-  const [hasShaken, setHasShaken] = useState(false)
   const dispatch = useDispatch()
 
   // Get the invalid island selection from Redux store
@@ -77,14 +103,6 @@ export default function IslandMap({
 
   // Add a new state to track incorrect island selections
   const [incorrectIsland, setIncorrectIsland] = useState<string | null>(null)
-
-  // Reset the hasShaken state when invalidSubmission changes
-  useEffect(() => {
-    // When invalidSubmission becomes true, we want to trigger the animation
-    // When it becomes false, we want to reset the state
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- Resets the one-shot shake latch whenever a new invalid submission arrives so the shake animation can replay; intentional reset-on-prop-change.
-    setHasShaken(false)
-  }, [invalidSubmission])
 
   // Add this effect to reset the incorrect island state after a short delay
   useEffect(() => {
@@ -126,28 +144,6 @@ export default function IslandMap({
       }
     }
   }, [])
-
-  // Handle shake animation for invalid submission
-  const shakeAnimation = useSpring({
-    x: invalidSubmission && !hasShaken ? 1 : 0,
-    config: {
-      mass: 0.8,
-      tension: 400, // Higher tension for snappier animation
-      friction: 8, // Lower friction for faster movement
-      duration: 200, // Shorter duration
-    },
-    onRest: () => {
-      if (invalidSubmission && !hasShaken) {
-        setHasShaken(true)
-      }
-    },
-  })
-
-  // Handle pulse animation for successful submission
-  const pulseAnimation = useSpring({
-    scale: successfulSubmission ? 1.02 : 1, // Smaller scale for subtler effect
-    config: { tension: 400, friction: 8 }, // Snappier animation
-  })
 
   // Animation timer for water movement - optimized with requestAnimationFrame.
   // Without it the board still redraws whenever something changes.
@@ -894,29 +890,14 @@ export default function IslandMap({
     ],
   )
 
-  // Create a CSS transform string for the shake effect
-  const shakeTransform = shakeAnimation.x.to((x) => {
-    if (x === 0) return "translateX(0px)"
-    // Create a shake effect using a dampened sine wave
-    const dampening = 1 - x
-    return `translateX(${Math.sin(x * Math.PI * 10) * 5 * dampening}px)`
-  })
-
-  // Create a CSS transform string for the pulse effect
-  const pulseTransform = pulseAnimation.scale.to((s) => `scale(${s})`)
+  const { animate, transition } = boardMotion(invalidSubmission, successfulSubmission, Boolean(reduceMotion))
 
   return (
     <div
       ref={containerRef}
       className="w-full h-full rounded-xl overflow-hidden shadow-lg border border-sky-900 bg-sky-950"
     >
-      <animated.div
-        style={{
-          width: "100%",
-          height: "100%",
-          transform: invalidSubmission ? shakeTransform : pulseTransform,
-        }}
-      >
+      <motion.div style={{ width: "100%", height: "100%" }} animate={animate} transition={transition}>
         <canvas
           ref={canvasRef}
           width={600}
@@ -926,7 +907,7 @@ export default function IslandMap({
           onClick={handleCanvasClick}
           className="w-full h-full cursor-pointer"
         />
-      </animated.div>
+      </motion.div>
     </div>
   )
 }
