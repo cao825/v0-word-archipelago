@@ -23,6 +23,10 @@ export const BONUS_WORD_MIN_LENGTH = 6
 /** How many of the board's longest words the results screen lists. */
 export const LONGEST_BOARD_WORDS_SHOWN = 5
 
+// --- Past days ---
+/** How many earlier daily puzzles a player can open. Results older than this are dropped. */
+export const PAST_DAYS_SHOWN = 30
+
 // --- Board generation ---
 /** Minimum number of islands generated per board. */
 export const MIN_ISLANDS = 12

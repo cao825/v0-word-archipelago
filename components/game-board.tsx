@@ -13,6 +13,7 @@ import {
   resetGameAfterReview,
   setGameTheme,
   setPuzzleMode,
+  openPastDay,
   type GameTheme,
   resetInvalidSubmission,
   hidePointsAnimation,
@@ -22,9 +23,11 @@ import { usePuzzleChecker } from "@/lib/hooks/use-puzzle-checker"
 import { useDailyRound } from "@/lib/hooks/use-daily-round"
 import { useViewport } from "@/lib/hooks/use-viewport"
 import type { DailyRound } from "@/lib/services/dailyRound"
-import { loadDailyRound } from "@/lib/utils/dailyRoundStorage"
+import { loadDailyRounds } from "@/lib/utils/dailyRoundStorage"
+import { isDayInStreak } from "@/lib/services/dailyStats"
 import { loadDailyStats } from "@/lib/utils/dailyStatsStorage"
-import { currentPuzzleId, type PuzzleMode } from "@/lib/utils/puzzleClock"
+import { formatPuzzleDate } from "@/lib/utils/puzzleDate"
+import { currentPuzzleId, type ClockMode } from "@/lib/utils/puzzleClock"
 import {
   BONUS_WORD_MIN_LENGTH,
   COMBO_BONUS_THRESHOLD,
@@ -43,6 +46,7 @@ import LiveWordDisplay from "./live-word-display"
 import AudioManager from "./audio-manager"
 import PointsAnimation from "./points-animation"
 import NextPuzzleCountdown from "./next-puzzle-countdown"
+import PastDaysList from "./past-days-list"
 import PuzzleModePicker from "./puzzle-mode-picker"
 import CompactTopBar from "./compact-top-bar"
 import FloatingGameControls from "./floating-game-controls"
@@ -98,6 +102,7 @@ export default function GameBoard() {
   const [invalidIslandClick, setInvalidIslandClick] = useState(false)
   const [invalidClickPosition, setInvalidClickPosition] = useState({ x: 0, y: 0 })
   const [round, setRound] = useState(0)
+  const [showPastDays, setShowPastDays] = useState(false)
   const [pickerNotice, setPickerNotice] = useState("")
   const [allObjectivesNotificationShown, setAllObjectivesNotificationShown] = useState(false)
 
@@ -212,33 +217,39 @@ export default function GameBoard() {
 
   useDailyRound(handleOpenDailyRound)
 
-  // Today's daily puzzle is played once: go back to its round if there is one.
+  // Each day's puzzle is played once: go back to its round if there is one.
   // Returns false when the player may still play it.
-  const openPlayedDaily = (): boolean => {
-    const today = currentPuzzleId("daily")
-    const saved = loadDailyRound()
-    if (saved?.puzzleId === today) {
+  const openPlayedDay = (day: string): boolean => {
+    const saved = loadDailyRounds()[day]
+    if (saved) {
       handleOpenDailyRound(saved)
       return true
     }
     // Played before rounds were saved: only the day is known
-    if (loadDailyStats().lastPlayed === today) {
+    if (isDayInStreak(loadDailyStats(), day)) {
       dispatch(setPuzzleMode("hourly"))
-      setPickerNotice("You have already played today's daily puzzle.")
+      setPickerNotice(`You have already played the daily puzzle for ${formatPuzzleDate(day)}.`)
       return true
     }
     return false
   }
 
-  const handleChangePuzzleMode = (mode: PuzzleMode) => {
+  const handleChangePuzzleMode = (mode: ClockMode) => {
     setPickerNotice("")
-    if (mode === "daily" && openPlayedDaily()) return
+    if (mode === "daily" && openPlayedDay(currentPuzzleId("daily"))) return
     dispatch(setPuzzleMode(mode))
+  }
+
+  const handleChoosePastDay = (day: string) => {
+    setShowPastDays(false)
+    setPickerNotice("")
+    if (!openPlayedDay(day)) dispatch(openPastDay(day))
   }
 
   const handleStartGame = () => {
     // Another tab may have played it since this one opened
-    if (puzzleMode === "daily" && openPlayedDaily()) return
+    if (puzzleMode === "daily" && openPlayedDay(currentPuzzleId("daily"))) return
+    if (puzzleMode === "past" && openPlayedDay(puzzleDate)) return
 
     setPickerNotice("")
     dispatch(startGame())
@@ -271,6 +282,11 @@ export default function GameBoard() {
   const handlePlayHourly = () => {
     handleResetGameAfterReview()
     dispatch(setPuzzleMode("hourly"))
+  }
+
+  const handlePlayAnotherDay = () => {
+    handlePlayHourly()
+    setShowPastDays(true)
   }
 
   const handleSetGameTheme = (theme: GameTheme) => {
@@ -444,7 +460,7 @@ export default function GameBoard() {
             onShowObjectives={handleShowObjectives}
             onShowFoundWords={handleShowFoundWords}
             onShowShareModal={handleShowShareModal}
-            onResetGame={puzzleMode === "daily" ? undefined : handleResetGame}
+            onResetGame={puzzleMode !== "hourly" ? undefined : handleResetGame}
             isMobile={isMobile}
             bonusWords={bonusWords}
           />
@@ -468,12 +484,23 @@ export default function GameBoard() {
         <div className="flex flex-col transition-all duration-300">
           {!gameActive && !gameOver && (
             <div className="mb-4">
-              <PuzzleModePicker mode={puzzleMode} onChange={handleChangePuzzleMode} notice={pickerNotice} />
-              <NextPuzzleCountdown mode={puzzleMode} />
+              <PuzzleModePicker
+                mode={puzzleMode}
+                onChange={handleChangePuzzleMode}
+                onShowPastDays={() => setShowPastDays(true)}
+                notice={pickerNotice}
+              />
+              {puzzleMode === "past" ? (
+                <p className="py-4 text-center font-bold text-amber-400">
+                  Daily puzzle for {formatPuzzleDate(puzzleDate)}
+                </p>
+              ) : (
+                <NextPuzzleCountdown mode={puzzleMode} />
+              )}
               <p className="px-4 text-center text-sm text-sky-100">
                 Follow the dotted lines from island to island to spell words of {MIN_WORD_LENGTH} letters or more. You have{" "}
                 {GAME_DURATION_SECONDS / 60} minutes.
-                {puzzleMode === "daily" && " You can play the daily puzzle once, and its clock does not stop if you leave."}
+                {puzzleMode !== "hourly" && " You can play this puzzle once, and its clock does not stop if you leave."}
               </p>
             </div>
           )}
@@ -525,7 +552,7 @@ export default function GameBoard() {
         {!gameOver && (
           <FloatingGameControls
             onStartGame={handleStartGame}
-            onResetGame={puzzleMode === "daily" ? undefined : handleResetGame}
+            onResetGame={puzzleMode !== "hourly" ? undefined : handleResetGame}
             onOpenSettings={handleToggleSettings}
             gameActive={gameActive}
           />
@@ -574,12 +601,17 @@ export default function GameBoard() {
             objectives={objectives}
             onResetGame={handleResetGameAfterReview}
             onPlayHourly={handlePlayHourly}
+            onShowPastDays={handlePlayAnotherDay}
             onShare={handleShareResults}
             puzzleDate={puzzleDate}
             puzzleMode={puzzleMode}
           />
         </Suspense>
       </Activity>
+
+      <ModalOverlay isOpen={showPastDays} onClose={() => setShowPastDays(false)} title="Past daily puzzles">
+        <PastDaysList onChoose={handleChoosePastDay} />
+      </ModalOverlay>
     </>
   )
 }

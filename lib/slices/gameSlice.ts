@@ -3,8 +3,8 @@ import { generateIslands } from "../utils/islandGenerator"
 import { validateWord } from "../services/dictionaryService"
 import { generateObjectives, checkObjectives, type Objective } from "../utils/objectiveGenerator"
 import { seedRandom } from "../utils/seedRandom"
-import { currentPuzzleId, type PuzzleMode } from "../utils/puzzleClock"
-import { secondsLeft, type DailyRound } from "../services/dailyRound"
+import { currentPuzzleId, isClockMode, type ClockMode, type PuzzleMode } from "../utils/puzzleClock"
+import { isOver, secondsLeft, type DailyRound } from "../services/dailyRound"
 import {
   GAME_DURATION_SECONDS,
   MIN_WORD_LENGTH,
@@ -46,7 +46,7 @@ export interface GameState {
   /** Id of the puzzle on the board; see currentPuzzleId. */
   gameTimestamp: string
   /**
-   * When a daily round's clock runs out, in epoch milliseconds. Null for an
+   * When a day's round's clock runs out, in epoch milliseconds. Null for an
    * hourly round, which counts its own seconds.
    */
   roundEndsAt: number | null
@@ -161,7 +161,8 @@ const loadPuzzle = (state: GameState, puzzleId: string): boolean => {
   return true
 }
 
-const loadCurrentPuzzle = (state: GameState): boolean => loadPuzzle(state, currentPuzzleId(state.puzzleMode))
+const loadCurrentPuzzle = (state: GameState): boolean =>
+  isClockMode(state.puzzleMode) && loadPuzzle(state, currentPuzzleId(state.puzzleMode))
 
 export const gameSlice = createSlice({
   name: "game",
@@ -404,14 +405,12 @@ export const gameSlice = createSlice({
     },
 
     startGame: (state) => {
-      // A round always starts on the current hour's puzzle
-      if (loadCurrentPuzzle(state)) {
-        state.foundWords = []
-        state.score = 0
-      }
-
+      // An hourly or daily round always starts on the puzzle that is current now
+      loadCurrentPuzzle(state)
+      state.foundWords = []
+      state.score = 0
       state.timeLeft = GAME_DURATION_SECONDS
-      state.roundEndsAt = state.puzzleMode === "daily" ? Date.now() + GAME_DURATION_SECONDS * 1000 : null
+      state.roundEndsAt = state.puzzleMode !== "hourly" ? Date.now() + GAME_DURATION_SECONDS * 1000 : null
       state.gameActive = true
       state.gameOver = false // Reset gameOver state
       state.selectedIslands = []
@@ -438,13 +437,14 @@ export const gameSlice = createSlice({
       }))
     },
 
-    /** Go back to the daily round saved on this device, running or finished. */
+    /** Go back to a day's round saved on this device, running or finished. */
     restoreDailyRound: (state, action: PayloadAction<DailyRound>) => {
       const round = action.payload
       const wasPlayingIt = state.gameActive && state.gameTimestamp === round.puzzleId
 
       loadPuzzle(state, round.puzzleId)
-      state.puzzleMode = "daily"
+      // Once its day is over, a finished round is one of the past days
+      state.puzzleMode = isOver(round) && round.puzzleId !== currentPuzzleId("daily") ? "past" : round.mode
       state.roundEndsAt = round.endsAt
       state.timeLeft = round.finished ? 0 : secondsLeft(round.endsAt)
       state.gameActive = state.timeLeft > 0
@@ -464,11 +464,11 @@ export const gameSlice = createSlice({
       // Another tab's word must not clear the letters picked in this one
       if (!wasPlayingIt) state.selectedIslands = []
       state.successfulSubmission = false
-      state.message = state.gameActive ? "Welcome back! Your daily puzzle is still running." : "Time's up!"
+      state.message = state.gameActive ? "Welcome back! Your round is still running." : "Time's up!"
     },
 
     resetGame: (state) => {
-      // A daily puzzle is played once, so its round can't be restarted
+      // A day's puzzle is played once, so its round can't be restarted
       if (state.gameActive && state.roundEndsAt !== null) return
 
       // Only reset the game state if we're not preserving the final state
@@ -558,12 +558,23 @@ export const gameSlice = createSlice({
       state.objectiveCompletionNotification.isVisible = false
     },
 
-    setPuzzleMode: (state, action: PayloadAction<PuzzleMode>) => {
+    setPuzzleMode: (state, action: PayloadAction<ClockMode>) => {
       // The mode belongs to a round, so it can only change between rounds
       if (state.gameActive || state.gameOver) return
 
       state.puzzleMode = action.payload
       loadCurrentPuzzle(state)
+      state.message = "Select islands to form words!"
+    },
+
+    /** Put the daily puzzle of an earlier day on the board, ready to start. */
+    openPastDay: (state, action: PayloadAction<string>) => {
+      if (state.gameActive || state.gameOver) return
+      // Today's puzzle is the daily one, and a coming day's stays closed
+      if (action.payload >= currentPuzzleId("daily")) return
+
+      state.puzzleMode = "past"
+      loadPuzzle(state, action.payload)
       state.message = "Select islands to form words!"
     },
 
@@ -628,6 +639,7 @@ export const {
   hidePointsAnimation,
   hideObjectiveNotification,
   setPuzzleMode,
+  openPastDay,
   checkForNewPuzzle,
   resetInvalidSubmission,
   clearInvalidIslandSelection,

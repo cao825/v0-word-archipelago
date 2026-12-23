@@ -3,22 +3,28 @@
  * puzzles follow UTC, never the player's own time zone.
  */
 
-export type PuzzleMode = "hourly" | "daily"
+/** Puzzles that the clock replaces. */
+export type ClockMode = "hourly" | "daily"
+
+/** "past" is the daily puzzle of an earlier day, chosen by the player. */
+export type PuzzleMode = ClockMode | "past"
+
+export const isClockMode = (mode: PuzzleMode): mode is ClockMode => mode !== "past"
 
 export const HOUR_MS = 60 * 60 * 1000
 
-const PUZZLE_LENGTH_MS: Record<PuzzleMode, number> = {
+const PUZZLE_LENGTH_MS: Record<ClockMode, number> = {
   hourly: HOUR_MS,
   daily: 24 * HOUR_MS,
 }
 
 /** When the current puzzle started, in epoch milliseconds. */
-export function currentPuzzleStart(mode: PuzzleMode, now: number = Date.now()): number {
+export function currentPuzzleStart(mode: ClockMode, now: number = Date.now()): number {
   return Math.floor(now / PUZZLE_LENGTH_MS[mode]) * PUZZLE_LENGTH_MS[mode]
 }
 
 /** Milliseconds until the next puzzle. */
-export function msUntilNextPuzzle(mode: PuzzleMode, now: number = Date.now()): number {
+export function msUntilNextPuzzle(mode: ClockMode, now: number = Date.now()): number {
   return currentPuzzleStart(mode, now) + PUZZLE_LENGTH_MS[mode] - now
 }
 
@@ -26,8 +32,13 @@ export function msUntilNextPuzzle(mode: PuzzleMode, now: number = Date.now()): n
  * The current puzzle's id in UTC, which seeds its board: "YYYY-MM-DD-HH" for an
  * hourly puzzle, "YYYY-MM-DD" for a daily one.
  */
-export function currentPuzzleId(mode: PuzzleMode, now: number = Date.now()): string {
+export function currentPuzzleId(mode: ClockMode, now: number = Date.now()): string {
   return new Date(now).toISOString().slice(0, mode === "hourly" ? 13 : 10).replace("T", "-")
+}
+
+/** The ids of the daily puzzles before today's, newest first. */
+export function pastDailyIds(count: number, now: number = Date.now()): string[] {
+  return Array.from({ length: count }, (_, index) => currentPuzzleId("daily", now - (index + 1) * PUZZLE_LENGTH_MS.daily))
 }
 
 /** Time left as "MM:SS", or "H:MM:SS" from one hour up, for the countdowns. */
