@@ -79,7 +79,9 @@ describe("the daily puzzle is played once a day", () => {
     const store = await openPage()
     await click("Daily")
     await pressStart()
-    await passTime(121_000)
+    // Jump to the end: playing two minutes of animation frames takes seconds
+    vi.setSystemTime(NOON + 120_000)
+    await passTime(2000)
 
     expect(findButton("Play Again")).toBeUndefined()
     expect(pageText()).toContain("Next daily puzzle in 11:57:")
