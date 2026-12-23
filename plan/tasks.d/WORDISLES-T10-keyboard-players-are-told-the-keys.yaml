@@ -1,0 +1,75 @@
+- id: WORDISLES-T10
+  title: "help: keyboard and screen reader players are told the keys that play a word"
+  repo: v0-word-archipelago
+  type: implement
+  status: queued
+  attempts: 0
+  origin: architect
+  verify: auto
+  risk: high # one change across the files that must agree (Rule 19)
+  band_meaning: span
+  priority: 1
+  files:
+    - components/island-buttons.tsx
+    - components/game-board.tsx
+    - components/mobile-settings-sheet.tsx
+    - __tests__/keyboardHelp.test.tsx
+  design: |
+    Keyboard play works (arrows move between islands, Space or Enter picks one, Enter on the last picked island submits,
+    Escape clears the word), but nothing on screen or in the accessibility tree says so. The keys are written only in a
+    code comment in components/island-buttons.tsx. The start text says only "Follow the dotted lines…", the island group's
+    only label is "Letter islands", and How to Play in the settings sheet lists taps only.
+    1. components/island-buttons.tsx exports KEYBOARD_HELP, one sentence:
+       "On a keyboard, the arrow keys move between islands, Space or Enter picks one, Enter on the last letter submits
+       the word, and Escape clears it." The "Letter islands" group gets aria-describedby pointing to a visually hidden
+       (sr-only) element in the same component that holds KEYBOARD_HELP, so a screen reader hears it on entering the board.
+    2. components/game-board.tsx shows KEYBOARD_HELP as its own line under the pre-game "Follow the dotted lines" text,
+       in the same style, only while that text shows (no round active and none over). Render it as the JSX
+       expression {KEYBOARD_HELP} (no inner spaces), which the grep proof matches.
+    3. components/mobile-settings-sheet.tsx adds KEYBOARD_HELP as one more item in the How to Play list. The other items do not change.
+    The text lives only in KEYBOARD_HELP; the other two files import it. Do not change any key handling, any island's
+    aria-label, any reducer or the scoring.
+    INVARIANT island-labels-unchanged: each island button keeps its aria-label, such as "C, linked to A".
+    INVARIANT enter-submits-once: Enter on the last picked island still submits the word once.
+  acceptance:
+    - claim: "A screen reader hears the keys when it enters the board."
+      proof: "unit test: WORDISLES-T10 the island group is described by the keyboard help"
+    - claim: "The start screen tells a keyboard player the keys."
+      proof: "unit test: WORDISLES-T10 the start screen shows the keyboard help"
+    - claim: "How to Play lists the keyboard keys."
+      proof: "unit test: WORDISLES-T10 How to Play lists the keyboard help"
+    - claim: "The start screen renders the shared text as a JSX expression."
+      proof: "grep: {KEYBOARD_HELP} in components/game-board.tsx"
+    - claim: "invariant:island-labels-unchanged the first island still says what it is linked to."
+      kind: guard
+      proof: "unit test: starts on the first island and says what it is linked to"
+    - claim: "invariant:enter-submits-once Enter on the last picked island still submits the word once."
+      kind: guard
+      proof: "unit test: spells a word and submits it once with Enter"
+  rationale: |
+    Roadmap goal 3, "Learned in the first round" (decided): a new player scores a word without help, by touch, keyboard
+    or screen reader. This is the earliest goal with work left. Goals 1 and 2 have no work left that is not already
+    filed, merged or in an open pull request.
+    Source: https://github.com/craigoley/v0-word-archipelago/blob/HEAD/plan/roadmap.md
+    What the user notices: before the first round, a keyboard player reads which keys move, pick, submit and clear. A
+    screen reader user hears the same sentence on reaching the islands. Today both have to find the keys by trying.
+    Settled by lookup: is this already filed or decided? -> no; WORDISLES-T1 to T9 cover the word list, period boards,
+      best word, CLAUDE.md, the share image, the review workflow, the next-pick glow, the longest words and the share
+      row (plan/tasks.d/). None of them adds help text.
+    Settled by lookup: is the keyboard play there to describe? -> yes; arrows, Space/Enter and Enter-to-submit are in
+      components/island-buttons.tsx (__tests__/keyboardPlay.test.tsx), and Escape clears in components/game-board.tsx handleKeyDown.
+    Settled by lookup: is it explained anywhere a user can see or hear? -> no; only a code comment in island-buttons.tsx.
+      The start text in game-board.tsx names the dotted lines only, and How to Play in mobile-settings-sheet.tsx names taps only.
+    Settled by lookup: is goal 1 left? -> no; streak and best score are shown and saved on the device
+      (components/daily-result.tsx, components/puzzle-mode-picker.tsx), past days play once (components/past-days-list.tsx),
+      and finished boards do not replay (__tests__/noReplay.test.tsx).
+    Settled by lookup: is goal 2 left? -> no; validation and reachable goals are tested (__tests__/puzzleQuality.test.ts),
+      the period boards are WORDISLES-T2 (merged) and the best word is WORDISLES-T3 (open PR #192).
+    Settled by lookup: is the rest of goal 3 left? -> the next-pick glow is WORDISLES-T7 (merged), and the faster first
+      load is WORDISLES-T1 (open PR #193). Sound is made in code and loads no mp3 (components/audio-manager.tsx).
+    Settled by lookup: does CLAUDE.md's "no touch-keyboard parity" rule forbid this? -> no; that rule is about joystick
+      parity, and keyboard play already exists. This task adds text only.
+    Settled by lookup: is this out of scope under "Not now"? -> no; it adds no way to type whole words and changes
+      neither scoring nor saved progress.
+    Edits different files from the open PRs T1 (dictionary) and T9 (share). WORDISLES-T3 (open PR #192) also lists
+    components/game-board.tsx, so do not batch the two. This task adds one line to the pre-game text there.
