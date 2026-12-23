@@ -3,7 +3,6 @@
   repo: v0-word-archipelago
   type: implement
   status: queued
-  dispatch_hold: true
   attempts: 0
   origin: operator
   verify: auto
@@ -11,8 +10,7 @@
   files:
     - .github/workflows/claude-review.yml
   design: |
-    HELD until the fleet runs live in this repo. In shadow mode the Claude review is the one that merges, so this must
-    not land early.
+    Released 2026-12-23: the fleet runs live in this repo (core W1-T18035).
     The workflow approves pull requests and queues their merge. Once the fleet reviews and merges here, two reviewers
     would each have that power.
     1. Replace the prompt's Merge Phase with: post one summary comment, do not approve, do not merge.
