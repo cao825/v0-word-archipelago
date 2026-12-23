@@ -10,6 +10,7 @@
   priority: 1
   files:
     - lib/slices/gameSlice.ts
+    - lib/services/savedRound.ts
     - components/game-over-modal.tsx
     - components/game-board.tsx
     - __tests__/bestWord.test.ts
@@ -21,15 +22,23 @@
        without the bonus for a completed goal.
     2. Every reducer that empties foundWords also sets bestWord to null.
     3. The results screen shows bestWord under "Highest Points" with its points.
+    4. A saved round (lib/services/savedRound.ts) also holds bestWord, as an optional field. toSavedRound writes it and
+       restoreRound sets it. A round saved before this field existed still loads, with null. isSavedRound refuses a
+       damaged bestWord.
     INVARIANT score-unchanged: no total score changes.
   acceptance:
     - claim: "A shorter word on a multiplier island beats a longer plain word."
       proof: "unit test: WORDISLES-T3 a shorter word that scores more is the best word"
     - claim: "A new round starts with no best word."
       proof: "unit test: WORDISLES-T3 a new round clears the best word"
+    - claim: "The best word survives a reload, and is never taken from another round."
+      proof: "unit test: WORDISLES-T3 the best word survives a reload and never comes from another round"
     - claim: "invariant:score-unchanged the round's total is the same as before."
       kind: guard
       proof: "unit test: WORDISLES-T3 the total score does not change"
   rationale: |
     Gap: the results screen names the wrong word as the best one.
     Settled by lookup: is a word's score kept anywhere today? -> no; foundWords is a string list (lib/slices/gameSlice.ts).
+    Added 2026-12-23: a round is now saved on the device and opened again (lib/services/savedRound.ts), which this task
+    did not know. restoreRound sets every field of a round, so a bestWord that it leaves alone is lost after a reload, or
+    is the word of the round that was on screen before.
