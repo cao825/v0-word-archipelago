@@ -1,0 +1,70 @@
+- id: WORDISLES-T12
+  title: "board: the word being spelled no longer turns green before the game has checked it"
+  repo: v0-word-archipelago
+  type: implement
+  status: queued
+  attempts: 0
+  origin: architect
+  verify: auto
+  priority: 1
+  files:
+    - components/live-word-display.tsx
+    - __tests__/liveWordColour.test.tsx
+  design: |
+    While a player spells, the letters above the board turn green (text-emerald-400) as soon as there are 2 of them,
+    unless they spell a word already found. Nothing checks the dictionary or the 3-letter minimum first: game-board.tsx
+    passes isValid = currentWord.length >= 2 && !foundWords.includes(...), and live-word-display.tsx colours with it.
+    So "XQ" or "QZT" glows green, and Submit then says "Words must be at least 3 letters long!" or "Not a valid word!".
+    Green reads as "this will score", and the game has not checked that.
+    1. components/live-word-display.tsx stops using green for letters being spelled. getTextColor keeps, in order:
+       red (text-red-500) after a refused submission, amber (text-amber-500) after a repeated submission, and red
+       (text-red-400) when 2 or more letters spell a word already found (isValid false). Every other case is white
+       (text-white), the colour the first letter already has.
+    2. Keep the isValid prop and its meaning ("not already found"); do not edit components/game-board.tsx, which
+       open pull requests #192 (WORDISLES-T3) and #202 (WORDISLES-T10) also change.
+    3. __tests__/liveWordColour.test.tsx mounts LiveWordDisplay with the helpers in __tests__/mount.ts and reads the
+       class of the word element (div.font-mono, as e2e/helpers/canvas-play.ts reads it).
+    Do not check the dictionary while spelling: saying whether letters are a word before Submit would be a new hint,
+    which is a game design call for the owner. Do not change the reducers, the scoring, the messages, the empty-state
+    text ("Link islands to spell words of 3 letters or more") or the animation.
+    INVARIANT found-word-red: letters that spell a word already found still show red.
+    INVARIANT refused-submission-red: a refused submission still shows the word red.
+  acceptance:
+    - claim: "Letters the game has not checked stay white while the player spells, however many there are."
+      proof: "unit test: WORDISLES-T12 letters that are not yet checked stay white"
+    - claim: "No letters being spelled show green."
+      proof: "unit test: WORDISLES-T12 no spelled letters show green"
+    - claim: "invariant:found-word-red letters that spell a word already found still show red."
+      kind: guard
+      proof: "unit test: WORDISLES-T12 a word already found still shows red"
+    - claim: "invariant:refused-submission-red a refused submission still shows the word red."
+      kind: guard
+      proof: "unit test: WORDISLES-T12 a refused submission still shows red"
+  rationale: |
+    Roadmap goal 3, "Learned in the first round" (decided): a new player understands how islands connect and scores a
+    word without help. This is the earliest goal with work left. Goals 1 and 2 have no work left that is not already
+    filed, merged or in an open pull request.
+    Source: https://github.com/craigoley/v0-word-archipelago/blob/HEAD/plan/roadmap.md
+    What the user notices: when they spell 2 letters, or a string that is not a word, the letters no longer turn green
+    and then get refused. The colour changes only when the game knows something: red for a word already found or a
+    refused submission, amber for a repeat. A new player stops learning that green means nothing.
+    Settled by lookup: is this already filed or decided? -> no; WORDISLES-T1 to T11 (plan/tasks.d/) cover the word list,
+      period boards, best word, CLAUDE.md, the share image, the review workflow, the next-pick glow, the longest words,
+      the share row, the key help and the share tool load. None touches components/live-word-display.tsx.
+    Settled by lookup: does green mean the word is checked today? -> no; isWordValid is
+      currentWord.length >= 2 && !foundWords.includes(...) (components/game-board.tsx), and getTextColor returns
+      text-emerald-400 for it (components/live-word-display.tsx), while MIN_WORD_LENGTH is 3 (lib/constants.ts).
+    Settled by lookup: does a test pin the green? -> no; no file under __tests__/ or e2e/ reads emerald or isValid.
+    Settled by lookup: is checking the dictionary while spelling settled? -> no, and it is not needed; it would be a
+      new hint and a design call, so this task only removes the unchecked green and adds no hint.
+    Settled by lookup: is goal 1 left? -> no; shared hourly and daily boards (lib/utils/puzzleClock.ts), the device
+      streak and best score (components/daily-result.tsx), past days once each (components/past-days-list.tsx), random
+      boards (components/puzzle-mode-picker.tsx) and no replay (__tests__/noReplay.test.tsx) exist.
+    Settled by lookup: is goal 2 left? -> no; the word list is WORDISLES-T1 (merged), the period boards WORDISLES-T2
+      (merged), the best word WORDISLES-T3 (open PR #192), and every board's goals are reachable because the generators
+      retry against findBoardWords (lib/utils/islandGenerator.ts, lib/utils/objectiveGenerator.ts).
+    Settled by lookup: is the rest of goal 3 left? -> the next-pick glow is WORDISLES-T7 (merged), the key help
+      WORDISLES-T10 (open PR #202), and the share tool load WORDISLES-T11 (open PR #206).
+    Settled by lookup: is this out of scope under "Not now"? -> no; it changes neither scoring nor saved progress and
+      adds no way to type words.
+    Edits different files from every open pull request (#192, #202, #205, #206), so it can be built at the same time.
