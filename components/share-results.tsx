@@ -5,6 +5,7 @@ import { Check, Copy, Link, Share2 } from "lucide-react"
 import html2canvas from "html2canvas"
 import { useSelector } from "react-redux"
 import type { RootState } from "@/lib/store"
+import { shareRow } from "@/lib/services/shareRow"
 import { SITE_URL } from "@/lib/site-config"
 import { formatPuzzleDate } from "@/lib/utils/puzzleDate"
 
@@ -29,13 +30,16 @@ export default function ShareResults({
 
   // Get the completed objectives directly from the Redux store to ensure accuracy
   const completedObjectivesFromStore = useSelector((state: RootState) => state.game.completedObjectives.length)
+  const foundWords = useSelector((state: RootState) => state.game.foundWords)
 
   // Use the value from the store instead of the prop
   const actualCompletedObjectives = completedObjectivesFromStore
 
   const formattedDate = formatPuzzleDate(puzzleDate)
-
-  const shareText = `🏝️ Word Isles${puzzleDate.length === 10 ? " Daily" : ""}: ${formattedDate}\n\n🏆 Score: ${score}\n📚 Words: ${foundWordsCount}\n🎯 Objectives: ${actualCompletedObjectives}/${totalObjectives}\n\nPlay now at ${SITE_URL}`
+  const isDaily = puzzleDate.length === 10
+  const wordSquares = isDaily ? shareRow(foundWords) : ""
+  const shareHeader = `🏝️ Word Isles${isDaily ? " Daily" : ""}: ${formattedDate}`
+  const shareText = `${shareHeader}${wordSquares ? `\n${wordSquares}` : ""}\n\n🏆 Score: ${score}\n📚 Words: ${foundWordsCount}\n🎯 Objectives: ${actualCompletedObjectives}/${totalObjectives}\n\nPlay now at ${SITE_URL}`
 
   // Generate share image
   useEffect(() => {
@@ -101,6 +105,7 @@ export default function ShareResults({
               <span className="font-bold text-amber-400">WORD</span> ISLES
             </h3>
             <p className="text-sky-300">{formattedDate}</p>
+            {wordSquares && <p className="mt-1 text-xs text-white">{wordSquares}</p>}
           </div>
 
           <div className="bg-sky-800/50 rounded-lg p-4 w-full mb-4">
