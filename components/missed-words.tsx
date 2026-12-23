@@ -6,12 +6,14 @@ import { LONGEST_BOARD_WORDS_SHOWN } from "@/lib/constants"
 import { longestBoardWords } from "@/lib/services/boardSolver"
 
 export default function MissedWords({ foundWords }: { foundWords: string[] }) {
+  const gameOver = useAppSelector((state) => state.game.gameOver)
   const islands = useAppSelector((state) => state.game.islands)
   // The hidden results screen gets every found word, so found must not be an input of the board search.
   const longestWords = useMemo(() => longestBoardWords(islands, [], LONGEST_BOARD_WORDS_SHOWN), [islands])
   const found = useMemo(() => new Set(foundWords.map((word) => word.toLowerCase())), [foundWords])
 
-  if (longestWords.length === 0) return null
+  // The hidden results screen is part of the page during a round, and these are the answers
+  if (!gameOver || longestWords.length === 0) return null
 
   return (
     <section className="mb-5 rounded-lg border border-slate-700 bg-slate-800 p-3 text-left">

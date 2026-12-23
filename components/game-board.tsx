@@ -8,6 +8,7 @@ import {
   submitWord,
   resetSelection,
   startGame,
+  restoreDailyRound,
   resetGame,
   resetGameAfterReview,
   setGameTheme,
@@ -18,7 +19,12 @@ import {
 } from "@/lib/slices/gameSlice"
 import { useGameTimer } from "@/lib/hooks/use-game-timer"
 import { usePuzzleChecker } from "@/lib/hooks/use-puzzle-checker"
+import { useDailyRound } from "@/lib/hooks/use-daily-round"
 import { useViewport } from "@/lib/hooks/use-viewport"
+import type { DailyRound } from "@/lib/services/dailyRound"
+import { loadDailyRound } from "@/lib/utils/dailyRoundStorage"
+import { loadDailyStats } from "@/lib/utils/dailyStatsStorage"
+import { currentPuzzleId, type PuzzleMode } from "@/lib/utils/puzzleClock"
 import {
   BONUS_WORD_MIN_LENGTH,
   COMBO_BONUS_THRESHOLD,
@@ -92,6 +98,7 @@ export default function GameBoard() {
   const [invalidIslandClick, setInvalidIslandClick] = useState(false)
   const [invalidClickPosition, setInvalidClickPosition] = useState({ x: 0, y: 0 })
   const [round, setRound] = useState(0)
+  const [pickerNotice, setPickerNotice] = useState("")
   const [allObjectivesNotificationShown, setAllObjectivesNotificationShown] = useState(false)
 
   // Refs
@@ -196,7 +203,44 @@ export default function GameBoard() {
     dispatch(resetSelection())
   }
 
+  const handleOpenDailyRound = (saved: DailyRound) => {
+    dispatch(restoreDailyRound(saved))
+    setRound((previous) => previous + 1)
+    lastScoreRef.current = saved.score
+    prevCompletedObjectivesCountRef.current = saved.completedObjectives.length
+  }
+
+  useDailyRound(handleOpenDailyRound)
+
+  // Today's daily puzzle is played once: go back to its round if there is one.
+  // Returns false when the player may still play it.
+  const openPlayedDaily = (): boolean => {
+    const today = currentPuzzleId("daily")
+    const saved = loadDailyRound()
+    if (saved?.puzzleId === today) {
+      handleOpenDailyRound(saved)
+      return true
+    }
+    // Played before rounds were saved: only the day is known
+    if (loadDailyStats().lastPlayed === today) {
+      dispatch(setPuzzleMode("hourly"))
+      setPickerNotice("You have already played today's daily puzzle.")
+      return true
+    }
+    return false
+  }
+
+  const handleChangePuzzleMode = (mode: PuzzleMode) => {
+    setPickerNotice("")
+    if (mode === "daily" && openPlayedDaily()) return
+    dispatch(setPuzzleMode(mode))
+  }
+
   const handleStartGame = () => {
+    // Another tab may have played it since this one opened
+    if (puzzleMode === "daily" && openPlayedDaily()) return
+
+    setPickerNotice("")
     dispatch(startGame())
     setRound((previous) => previous + 1)
     lastScoreRef.current = 0
@@ -222,6 +266,11 @@ export default function GameBoard() {
     currentWordRef.current = ""
     setAllObjectivesNotificationShown(false)
     prevCompletedObjectivesCountRef.current = 0
+  }
+
+  const handlePlayHourly = () => {
+    handleResetGameAfterReview()
+    dispatch(setPuzzleMode("hourly"))
   }
 
   const handleSetGameTheme = (theme: GameTheme) => {
@@ -348,138 +397,172 @@ export default function GameBoard() {
   const highestMultiplier = getHighestMultiplier()
 
   return (
-    <div className="flex flex-col transition-all duration-300" ref={gameAreaRef}>
-      <AudioManager />
-      <PointsAnimation
-        points={pointsAnimation.points}
-        isVisible={pointsAnimation.isVisible}
-        onComplete={handlePointsAnimationComplete}
-      />
-      <ObjectiveCompleteNotification />
-
-      <Activity mode={showGameNotification ? "visible" : "hidden"}>
-        <GameNotification
-          isVisible={showGameNotification}
-          onClose={handleCloseGameNotification}
-          message="Tap the Play button to start a game!"
+    <>
+      <div className="flex flex-col transition-all duration-300" ref={gameAreaRef}>
+        <AudioManager />
+        <PointsAnimation
+          points={pointsAnimation.points}
+          isVisible={pointsAnimation.isVisible}
+          onComplete={handlePointsAnimationComplete}
         />
-      </Activity>
+        <ObjectiveCompleteNotification />
 
-      <WordFoundToast
-        word={wordFoundToast.word}
-        points={wordFoundToast.points}
-        isVisible={wordFoundToast.visible}
-        onClose={handleCloseWordFoundToast}
-        comboCount={comboCount}
-        multiplier={highestMultiplier}
-      />
-      <MiniAchievement
-        title={miniAchievement.title}
-        isVisible={miniAchievement.visible}
-        onClose={handleCloseMiniAchievement}
-      />
-      <LeaderboardButton isVisible={!gameActive} />
+        <Activity mode={showGameNotification ? "visible" : "hidden"}>
+          <GameNotification
+            isVisible={showGameNotification}
+            onClose={handleCloseGameNotification}
+            message="Tap the Play button to start a game!"
+          />
+        </Activity>
 
-      {gameActive && (
-        <CompactTopBar
-          score={score}
-          timeLeft={timeLeft}
+        <WordFoundToast
+          word={wordFoundToast.word}
+          points={wordFoundToast.points}
+          isVisible={wordFoundToast.visible}
+          onClose={handleCloseWordFoundToast}
           comboCount={comboCount}
-          onOpenSettings={handleToggleSettings}
-          gameActive={gameActive}
-          theme={theme}
-          objectivesCompleted={completedObjectivesCount}
-          totalObjectives={objectives.length}
-          foundWordsCount={foundWords.length}
-          onShowObjectives={handleShowObjectives}
-          onShowFoundWords={handleShowFoundWords}
-          onShowShareModal={handleShowShareModal}
-          onResetGame={handleResetGame}
-          isMobile={isMobile}
-          bonusWords={bonusWords}
+          multiplier={highestMultiplier}
         />
-      )}
-
-      {(gameActive || gameOver) && (
-        <LiveWordDisplay
-          currentWord={currentWord}
-          isValid={isWordValid}
-          invalidSubmission={invalidSubmission}
-          duplicateSubmission={duplicateSubmission}
+        <MiniAchievement
+          title={miniAchievement.title}
+          isVisible={miniAchievement.visible}
+          onClose={handleCloseMiniAchievement}
         />
-      )}
-
-      {/* The board gives its feedback in pictures, so say it as well */}
-      <div aria-live="polite" className="sr-only">
-        <p>{gameActive && message !== ISLAND_SELECTED_MESSAGE && message}</p>
-        <p>{gameActive && currentWord.split("").join(" ")}</p>
-      </div>
-
-      <div className="flex flex-col transition-all duration-300">
-        {!gameActive && !gameOver && (
-          <div className="mb-4">
-            <PuzzleModePicker mode={puzzleMode} onChange={(mode) => dispatch(setPuzzleMode(mode))} />
-            <NextPuzzleCountdown mode={puzzleMode} />
-            <p className="px-4 text-center text-sm text-sky-100">
-              Follow the dotted lines from island to island to spell words of {MIN_WORD_LENGTH} letters or more. You have{" "}
-              {GAME_DURATION_SECONDS / 60} minutes.
-            </p>
-          </div>
-        )}
-
-        <div
-          className="w-full mx-auto transition-all duration-300"
-          style={{
-            aspectRatio: "1/1",
-            maxWidth: "600px",
-            minHeight: "400px",
-          }}
-        >
-          <div className="relative">
-            <IslandFeedback isActive={invalidIslandClick} position={invalidClickPosition} />
-            <IslandMap
-              islands={islands}
-              selectedIslands={selectedIslands}
-              onIslandClick={handleIslandClick}
-              onIslandDoubleTap={handleIslandDoubleTap}
-              onPreGameClick={handlePreGameClick}
-              theme={theme}
-              invalidSubmission={invalidSubmission}
-              successfulSubmission={successfulSubmission}
-              onInvalidIslandClick={handleInvalidIslandClick}
-              gameActive={gameActive || gameOver}
-            />
-            {gameActive && (
-              <IslandButtons
-                islands={islands}
-                selectedIslands={selectedIslands}
-                onPick={handleIslandClick}
-                onSubmit={handleSubmitWord}
-              />
-            )}
-          </div>
-        </div>
+        <LeaderboardButton isVisible={!gameActive} />
 
         {gameActive && (
-          <WordControls
-            currentWord={currentWord}
-            selectedIslands={selectedIslands}
-            onSubmitWord={handleSubmitWord}
-            onResetSelection={handleResetSelection}
+          <CompactTopBar
+            score={score}
+            timeLeft={timeLeft}
+            comboCount={comboCount}
+            onOpenSettings={handleToggleSettings}
+            gameActive={gameActive}
+            theme={theme}
+            objectivesCompleted={completedObjectivesCount}
+            totalObjectives={objectives.length}
+            foundWordsCount={foundWords.length}
+            onShowObjectives={handleShowObjectives}
+            onShowFoundWords={handleShowFoundWords}
+            onShowShareModal={handleShowShareModal}
+            onResetGame={puzzleMode === "daily" ? undefined : handleResetGame}
             isMobile={isMobile}
+            bonusWords={bonusWords}
           />
         )}
+
+        {(gameActive || gameOver) && (
+          <LiveWordDisplay
+            currentWord={currentWord}
+            isValid={isWordValid}
+            invalidSubmission={invalidSubmission}
+            duplicateSubmission={duplicateSubmission}
+          />
+        )}
+
+        {/* The board gives its feedback in pictures, so say it as well */}
+        <div aria-live="polite" className="sr-only">
+          <p>{gameActive && message !== ISLAND_SELECTED_MESSAGE && message}</p>
+          <p>{gameActive && currentWord.split("").join(" ")}</p>
+        </div>
+
+        <div className="flex flex-col transition-all duration-300">
+          {!gameActive && !gameOver && (
+            <div className="mb-4">
+              <PuzzleModePicker mode={puzzleMode} onChange={handleChangePuzzleMode} notice={pickerNotice} />
+              <NextPuzzleCountdown mode={puzzleMode} />
+              <p className="px-4 text-center text-sm text-sky-100">
+                Follow the dotted lines from island to island to spell words of {MIN_WORD_LENGTH} letters or more. You have{" "}
+                {GAME_DURATION_SECONDS / 60} minutes.
+                {puzzleMode === "daily" && " You can play the daily puzzle once, and its clock does not stop if you leave."}
+              </p>
+            </div>
+          )}
+
+          <div
+            className="w-full mx-auto transition-all duration-300"
+            style={{
+              aspectRatio: "1/1",
+              maxWidth: "600px",
+              minHeight: "400px",
+            }}
+          >
+            <div className="relative">
+              <IslandFeedback isActive={invalidIslandClick} position={invalidClickPosition} />
+              <IslandMap
+                islands={islands}
+                selectedIslands={selectedIslands}
+                onIslandClick={handleIslandClick}
+                onIslandDoubleTap={handleIslandDoubleTap}
+                onPreGameClick={handlePreGameClick}
+                theme={theme}
+                invalidSubmission={invalidSubmission}
+                successfulSubmission={successfulSubmission}
+                onInvalidIslandClick={handleInvalidIslandClick}
+                gameActive={gameActive || gameOver}
+              />
+              {gameActive && (
+                <IslandButtons
+                  islands={islands}
+                  selectedIslands={selectedIslands}
+                  onPick={handleIslandClick}
+                  onSubmit={handleSubmitWord}
+                />
+              )}
+            </div>
+          </div>
+
+          {gameActive && (
+            <WordControls
+              currentWord={currentWord}
+              selectedIslands={selectedIslands}
+              onSubmitWord={handleSubmitWord}
+              onResetSelection={handleResetSelection}
+              isMobile={isMobile}
+            />
+          )}
+        </div>
+
+        {!gameOver && (
+          <FloatingGameControls
+            onStartGame={handleStartGame}
+            onResetGame={puzzleMode === "daily" ? undefined : handleResetGame}
+            onOpenSettings={handleToggleSettings}
+            gameActive={gameActive}
+          />
+        )}
+
+        <Activity mode={showSettings ? "visible" : "hidden"}>
+          <Suspense fallback={<div />}>
+            <MobileSettingsSheet
+              isOpen={showSettings}
+              onClose={handleToggleSettings}
+              currentTheme={theme}
+              onSetTheme={handleSetGameTheme}
+            />
+          </Suspense>
+        </Activity>
+
+        <ModalOverlay isOpen={showObjectivesModal} onClose={() => setShowObjectivesModal(false)} title="Objectives">
+          <ObjectivesList objectives={objectives} />
+        </ModalOverlay>
+
+        <ModalOverlay isOpen={showFoundWordsModal} onClose={() => setShowFoundWordsModal(false)} title="Found Words">
+          <FoundWordsList foundWords={foundWords} />
+        </ModalOverlay>
+
+        <ModalOverlay isOpen={showShareModal} onClose={() => setShowShareModal(false)} title="Share Your Results">
+          <ShareResults
+            score={score}
+            foundWordsCount={foundWords.length}
+            completedObjectives={completedObjectivesCount}
+            totalObjectives={objectives.length}
+            puzzleDate={puzzleDate}
+          />
+        </ModalOverlay>
       </div>
 
-      {!gameOver && (
-        <FloatingGameControls
-          onStartGame={handleStartGame}
-          onResetGame={handleResetGame}
-          onOpenSettings={handleToggleSettings}
-          gameActive={gameActive}
-        />
-      )}
-
+      {/* Outside the board's box: transition-all sets will-change, which would size this to
+          the board instead of the screen and cut off the top of the results */}
       <Activity mode={showGameOver ? "visible" : "hidden"}>
         <Suspense fallback={<div />}>
           {/* Activity keeps a hidden modal's state, so give each round a fresh one.
@@ -490,41 +573,13 @@ export default function GameBoard() {
             foundWords={foundWords}
             objectives={objectives}
             onResetGame={handleResetGameAfterReview}
+            onPlayHourly={handlePlayHourly}
             onShare={handleShareResults}
             puzzleDate={puzzleDate}
             puzzleMode={puzzleMode}
           />
         </Suspense>
       </Activity>
-
-      <Activity mode={showSettings ? "visible" : "hidden"}>
-        <Suspense fallback={<div />}>
-          <MobileSettingsSheet
-            isOpen={showSettings}
-            onClose={handleToggleSettings}
-            currentTheme={theme}
-            onSetTheme={handleSetGameTheme}
-          />
-        </Suspense>
-      </Activity>
-
-      <ModalOverlay isOpen={showObjectivesModal} onClose={() => setShowObjectivesModal(false)} title="Objectives">
-        <ObjectivesList objectives={objectives} />
-      </ModalOverlay>
-
-      <ModalOverlay isOpen={showFoundWordsModal} onClose={() => setShowFoundWordsModal(false)} title="Found Words">
-        <FoundWordsList foundWords={foundWords} />
-      </ModalOverlay>
-
-      <ModalOverlay isOpen={showShareModal} onClose={() => setShowShareModal(false)} title="Share Your Results">
-        <ShareResults
-          score={score}
-          foundWordsCount={foundWords.length}
-          completedObjectives={completedObjectivesCount}
-          totalObjectives={objectives.length}
-          puzzleDate={puzzleDate}
-        />
-      </ModalOverlay>
-    </div>
+    </>
   )
 }

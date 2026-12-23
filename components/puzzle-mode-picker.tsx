@@ -15,10 +15,12 @@ const MODES: { mode: PuzzleMode; label: string }[] = [
 interface PuzzleModePickerProps {
   mode: PuzzleMode
   onChange: (mode: PuzzleMode) => void
+  /** Said under the buttons, such as why the daily puzzle did not open. */
+  notice?: string
 }
 
 /** Chooses the puzzle before a round, and shows the daily streak. */
-export default function PuzzleModePicker({ mode, onChange }: PuzzleModePickerProps) {
+export default function PuzzleModePicker({ mode, onChange, notice }: PuzzleModePickerProps) {
   const [streak, setStreak] = useState(0)
 
   // Read after mounting: the server has no saved stats to render.
@@ -44,6 +46,9 @@ export default function PuzzleModePicker({ mode, onChange }: PuzzleModePickerPro
           </button>
         ))}
       </div>
+      <p role="status" className="px-4 text-center text-sm text-amber-300 empty:hidden">
+        {notice}
+      </p>
       {streak > 0 && (
         <p className="flex items-center gap-1 text-sm text-amber-300">
           <Flame size={16} aria-hidden="true" />

@@ -335,11 +335,6 @@
   }
 }
 
-/* Fix for scrollbars on modals */
-.bg-slate-900.rounded-lg.shadow-xl {
-  overflow: visible;
-}
-
 /* Ensure modal content fits without scrolling on desktop */
 @media (min-width: 768px) {
   .p-5 {
