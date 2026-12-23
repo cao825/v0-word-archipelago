@@ -20,7 +20,8 @@ export function loadDailyRounds(): Record<string, DailyRound> {
 
 /** Save a round, so a reload or another tab finds it. Drops days that can't be opened any more. */
 export function saveDailyRound(round: DailyRound): void {
-  const oldestDay = pastDailyIds(PAST_DAYS_SHOWN).at(-1)!
+  // "" sorts before every day, so nothing is dropped if the list were ever empty
+  const oldestDay = pastDailyIds(PAST_DAYS_SHOWN).at(-1) ?? ""
   const rounds = Object.entries({ ...loadDailyRounds(), [round.puzzleId]: round })
   try {
     localStorage.setItem(DAILY_ROUND_KEY, JSON.stringify(Object.fromEntries(rounds.filter(([day]) => day >= oldestDay))))
