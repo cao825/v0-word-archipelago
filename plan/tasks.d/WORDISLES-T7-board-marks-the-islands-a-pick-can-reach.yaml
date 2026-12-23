@@ -1,0 +1,58 @@
+- id: WORDISLES-T7
+  title: "board: after a pick, the islands that can come next stand out"
+  repo: v0-word-archipelago
+  type: implement
+  status: queued
+  attempts: 0
+  origin: architect
+  verify: auto
+  risk: high # one change across the files that must agree (Rule 19)
+  band_meaning: span
+  priority: 1
+  files:
+    - lib/services/boardNavigation.ts
+    - components/island-map.tsx
+    - components/island-buttons.tsx
+    - __tests__/nextPicks.test.tsx
+  design: |
+    Once a player picks an island, the board looks the same everywhere else. Only the faint dotted lines show which
+    islands are linked, so a new player learns the rule by tapping an unlinked island and reading "Islands must be connected!".
+    1. lib/services/boardNavigation.ts adds nextPicks(islands, selectedIslands): string[], a pure function. With no pick
+       it returns []. Otherwise it returns the ids in the last picked island's connections that are not already in the
+       selection, in the order of those connections.
+    2. components/island-map.tsx works out nextPicks once per change of islands or selectedIslands (useMemo), never inside
+       the animation frame. It draws a soft light ring around each of those islands and brightens the dotted line from the
+       last pick to each one. It draws nothing new before the first pick or when the round is not active. The red
+       ring for a refused pick stays as it is.
+    3. components/island-buttons.tsx adds ", can come next" to the aria-label of each island in nextPicks. The rest of the label does not change.
+    Do not change selectIsland or any other reducer, the scoring, or the keyboard keys.
+    INVARIANT picking-unchanged: a pick of an island that is not linked to the last pick is still refused with "Islands must be connected!".
+  acceptance:
+    - claim: "After a pick, the next picks are the linked islands that the word has not used yet."
+      proof: "unit test: WORDISLES-T7 the next picks are the unused islands linked to the last pick"
+    - claim: "Before the first pick, no island is marked."
+      proof: "unit test: WORDISLES-T7 no island is marked before the first pick"
+    - claim: "A screen reader hears which islands can come next."
+      proof: "unit test: WORDISLES-T7 a linked island's button says it can come next"
+    - claim: "The board draws the mark from the same function."
+      proof: "grep: nextPicks( in components/island-map.tsx"
+    - claim: "invariant:picking-unchanged a pick of an island that is not linked is still refused."
+      kind: guard
+      proof: "unit test: WORDISLES-T7 a pick that is not linked is still refused"
+  rationale: |
+    Roadmap goal 3, "Learned in the first round" (decided): a new player understands how islands connect and scores a word
+    without help, by touch, keyboard or screen reader. Goals 1 and 2 have no work left that is not already filed.
+    Source: https://github.com/craigoley/v0-word-archipelago/blob/HEAD/plan/roadmap.md
+    What the user notices: after the first tap, the islands they can tap next glow, so the first word comes from following
+    the glow and not from trial and error. A screen reader user hears "can come next" on those islands.
+    Settled by lookup: is this already filed or decided? -> no; WORDISLES-T1 to T6 cover the word list, leaderboard
+      periods, best word, CLAUDE.md, the share image and the review workflow (plan/tasks.d/).
+    Settled by lookup: does the board mark the islands a pick can reach today? -> no; island-map.tsx styles only the
+      selected, last-selected and refused islands, and selectIsland refuses an unlinked pick with "Islands must be
+      connected!" (components/island-map.tsx, lib/slices/gameSlice.ts).
+    Settled by lookup: do screen readers hear the links? -> each button lists all of its links, but none says which ones
+      can come next (components/island-buttons.tsx describe()).
+    Settled by lookup: is goal 1 left? -> no; daily streak and best score are kept on the device (lib/services/dailyStats.ts).
+    Settled by lookup: is goal 2 left? -> word validation and reachable goals are covered (__tests__/puzzleQuality.test.ts),
+      the best word is WORDISLES-T3, and the period boards are WORDISLES-T2, which is merged.
+    Settled by lookup: is this out of scope under "Not now"? -> no; it changes neither scoring nor saved progress, and it adds no way to type words.
