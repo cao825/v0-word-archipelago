@@ -2,9 +2,9 @@ import { configureStore } from "@reduxjs/toolkit"
 import { act } from "react"
 import { Provider } from "react-redux"
 import GameBoard from "../components/game-board"
-import { isDailyRound, secondsLeft, shouldResume, type DailyRound } from "../lib/services/dailyRound"
+import { isDailyRound, roundToResume, secondsLeft, type DailyRound } from "../lib/services/dailyRound"
 import gameReducer, { resetGame, setPuzzleMode, startGame, tickTimer } from "../lib/slices/gameSlice"
-import { DAILY_ROUND_KEY, loadDailyRound, saveDailyRound } from "../lib/utils/dailyRoundStorage"
+import { DAILY_ROUND_KEY, loadDailyRounds, saveDailyRound } from "../lib/utils/dailyRoundStorage"
 import { loadDailyStats, saveDailyResult } from "../lib/utils/dailyStatsStorage"
 import { click, findButton, mount, pageText, unmountAll } from "./mount"
 
@@ -16,6 +16,7 @@ const TODAY = "2026-12-23"
 
 const createRound = (changes: Partial<DailyRound> = {}): DailyRound => ({
   puzzleId: TODAY,
+  mode: "daily",
   endsAt: NOON + 80_000,
   finished: false,
   score: 70,
@@ -113,7 +114,7 @@ describe("the daily puzzle is played once a day", () => {
     const store = await openPage()
 
     expect(store.getState().game).toMatchObject({ gameOver: true, score: 70 })
-    expect(loadDailyRound()?.finished).toBe(true)
+    expect(loadDailyRounds()[TODAY].finished).toBe(true)
     expect(loadDailyStats()).toMatchObject({ lastPlayed: TODAY, streak: 1, bestScore: 70 })
   })
 
@@ -142,7 +143,7 @@ describe("the daily puzzle is played once a day", () => {
     const store = await openPage()
     await click("Daily")
     await pressStart()
-    const words = createRound({ ...loadDailyRound()!, foundWords: ["reef"], score: 40 })
+    const words = createRound({ ...loadDailyRounds()[TODAY], foundWords: ["reef"], score: 40 })
 
     saveDailyRound(words)
     await act(async () => window.dispatchEvent(new StorageEvent("storage", { key: DAILY_ROUND_KEY })))
@@ -157,7 +158,7 @@ describe("the daily puzzle is played once a day", () => {
     await click("Daily")
 
     expect(store.getState().game.puzzleMode).toBe("hourly")
-    expect(pageText()).toContain("You have already played today's daily puzzle.")
+    expect(pageText()).toContain("You have already played the daily puzzle for Dec 23, 2026.")
   })
 
   it("opens the new puzzle from the results once the day is over", async () => {
@@ -195,8 +196,8 @@ describe("daily round rules", () => {
     const midnight = Date.UTC(2026, 11, 24)
     const late = createRound({ endsAt: midnight + 30_000 })
 
-    expect(shouldResume(late, "2026-12-24", midnight + 5_000)).toBe(true)
-    expect(shouldResume(late, "2026-12-24", midnight + 40_000)).toBe(false)
+    expect(roundToResume([late], "2026-12-24", midnight + 5_000)).toBe(late)
+    expect(roundToResume([late], "2026-12-24", midnight + 40_000)).toBeUndefined()
   })
 
   it.each([null, "text", {}, { ...finishedRound, foundWords: [1] }, { ...finishedRound, puzzleId: "today" }])(

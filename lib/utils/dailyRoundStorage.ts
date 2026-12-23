@@ -1,23 +1,29 @@
+import { PAST_DAYS_SHOWN } from "../constants"
 import { isDailyRound, type DailyRound } from "../services/dailyRound"
+import { pastDailyIds } from "./puzzleClock"
 
 export const DAILY_ROUND_KEY = "wordArchipelago_dailyRound"
 
-/** Read the last daily round played on this device, or null if there is none. */
-export function loadDailyRound(): DailyRound | null {
-  if (typeof window === "undefined") return null
+/** Read the rounds saved on this device, by puzzle id. Damaged ones are left out. */
+export function loadDailyRounds(): Record<string, DailyRound> {
+  if (typeof window === "undefined") return {}
 
   try {
-    const saved: unknown = JSON.parse(localStorage.getItem(DAILY_ROUND_KEY) ?? "null")
-    return isDailyRound(saved) ? saved : null
+    const saved = JSON.parse(localStorage.getItem(DAILY_ROUND_KEY) ?? "{}")
+    // The first version kept one round, of a daily puzzle, and not a list by day
+    const rounds: unknown[] = typeof saved.puzzleId === "string" ? [{ ...saved, mode: "daily" }] : Object.values(saved)
+    return Object.fromEntries(rounds.filter(isDailyRound).map((round) => [round.puzzleId, round]))
   } catch {
-    return null
+    return {}
   }
 }
 
-/** Save the round, so a reload or another tab finds it. */
+/** Save a round, so a reload or another tab finds it. Drops days that can't be opened any more. */
 export function saveDailyRound(round: DailyRound): void {
+  const oldestDay = pastDailyIds(PAST_DAYS_SHOWN).at(-1)!
+  const rounds = Object.entries({ ...loadDailyRounds(), [round.puzzleId]: round })
   try {
-    localStorage.setItem(DAILY_ROUND_KEY, JSON.stringify(round))
+    localStorage.setItem(DAILY_ROUND_KEY, JSON.stringify(Object.fromEntries(rounds.filter(([day]) => day >= oldestDay))))
   } catch (error) {
     console.error("Could not save the daily puzzle:", error)
   }

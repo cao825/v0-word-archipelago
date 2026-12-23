@@ -12,7 +12,8 @@ import { useSelector, useDispatch } from "react-redux"
 import type { RootState } from "@/lib/store"
 import { resetGameAfterReview } from "@/lib/slices/gameSlice"
 import { useDialogFocus } from "@/lib/hooks/use-dialog-focus"
-import { currentPuzzleId, formatCountdown, msUntilNextPuzzle, type PuzzleMode } from "@/lib/utils/puzzleClock"
+import { currentPuzzleId, formatCountdown, isClockMode, msUntilNextPuzzle, type PuzzleMode } from "@/lib/utils/puzzleClock"
+import { formatPuzzleDate } from "@/lib/utils/puzzleDate"
 
 interface GameOverModalProps {
   score: number
@@ -20,6 +21,7 @@ interface GameOverModalProps {
   objectives: Objective[]
   onResetGame: () => void
   onPlayHourly: () => void
+  onShowPastDays: () => void
   onShare: () => void
   puzzleDate: string
   puzzleMode: PuzzleMode
@@ -31,11 +33,12 @@ export default function GameOverModal({
   objectives,
   onResetGame,
   onPlayHourly,
+  onShowPastDays,
   onShare,
   puzzleDate,
   puzzleMode,
 }: GameOverModalProps) {
-  const [msRemaining, setMsRemaining] = useState(() => msUntilNextPuzzle(puzzleMode))
+  const [msRemaining, setMsRemaining] = useState(() => (isClockMode(puzzleMode) ? msUntilNextPuzzle(puzzleMode) : 0))
 
   // The daily puzzle is played once, so its results stay up until the next one is out.
   // The countdown renders this again every second.
@@ -71,6 +74,8 @@ export default function GameOverModal({
   // Count down to the next puzzle. Nothing reloads at zero: that would throw away
   // the results and any initials being typed. "Play Again" loads the new puzzle.
   useEffect(() => {
+    if (!isClockMode(puzzleMode)) return
+
     const interval = setInterval(() => setMsRemaining(msUntilNextPuzzle(puzzleMode)), 1000)
     return () => clearInterval(interval)
   }, [puzzleMode])
@@ -126,6 +131,14 @@ export default function GameOverModal({
     // Then call the original onResetGame function
     onResetGame()
   }
+
+  // A day's puzzle is played once, so its results lead to another puzzle
+  const mainAction =
+    puzzleMode === "past"
+      ? { label: "Play Another Day", onClick: onShowPastDays }
+      : isPlayedOut
+        ? { label: "Play the Hourly Puzzle", onClick: onPlayHourly }
+        : { label: "Play Again", onClick: handlePlayAgain }
 
   return (
     <div
@@ -186,12 +199,16 @@ export default function GameOverModal({
             <div className="p-5 text-center">
               <div className="mb-4">
                 <h2 className="text-2xl font-bold text-white">Game Over</h2>
-                <div className="flex items-center justify-center gap-2 text-white text-sm">
-                  <Clock size={14} className="text-amber-400" />
-                  <p>
-                    {isPlayedOut ? "Next daily puzzle in" : "Next puzzle in"} {formatCountdown(msRemaining)}
-                  </p>
-                </div>
+                {puzzleMode === "past" ? (
+                  <p className="text-sm text-white">Daily puzzle for {formatPuzzleDate(puzzleDate)}</p>
+                ) : (
+                  <div className="flex items-center justify-center gap-2 text-white text-sm">
+                    <Clock size={14} className="text-amber-400" />
+                    <p>
+                      {isPlayedOut ? "Next daily puzzle in" : "Next puzzle in"} {formatCountdown(msRemaining)}
+                    </p>
+                  </div>
+                )}
               </div>
 
               <motion.div
@@ -261,10 +278,10 @@ export default function GameOverModal({
 
               <div className="flex flex-col gap-4 mt-6">
                 <button
-                  onClick={isPlayedOut ? onPlayHourly : handlePlayAgain}
+                  onClick={mainAction.onClick}
                   className="w-full py-3 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-md transition-colors duration-200 flex items-center justify-center"
                 >
-                  <span className="mr-2">{isPlayedOut ? "Play the Hourly Puzzle" : "Play Again"}</span>
+                  <span className="mr-2">{mainAction.label}</span>
                   <svg
                     xmlns="http://www.w3.org/2000/svg"
                     width="20"

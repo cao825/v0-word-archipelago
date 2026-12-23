@@ -2,9 +2,9 @@
 
 import { useState, useEffect } from "react"
 import { Clock } from "lucide-react"
-import { formatCountdown, msUntilNextPuzzle, type PuzzleMode } from "@/lib/utils/puzzleClock"
+import { formatCountdown, msUntilNextPuzzle, type ClockMode } from "@/lib/utils/puzzleClock"
 
-export default function NextPuzzleCountdown({ mode }: { mode: PuzzleMode }) {
+export default function NextPuzzleCountdown({ mode }: { mode: ClockMode }) {
   // Set after mounting: the server's clock would not match the browser's.
   const [msRemaining, setMsRemaining] = useState<number | null>(null)
 
