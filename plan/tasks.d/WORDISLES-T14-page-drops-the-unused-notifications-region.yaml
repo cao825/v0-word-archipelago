@@ -1,0 +1,70 @@
+- id: WORDISLES-T14
+  title: "screen reader: the page no longer has an empty Notifications region that nothing ever fills"
+  repo: v0-word-archipelago
+  type: implement
+  status: queued
+  attempts: 0
+  origin: architect
+  verify: auto
+  risk: high # one change across the files that must agree (Rule 19)
+  band_meaning: span
+  priority: 1
+  files:
+    - app/layout.tsx
+    - components/ui/toaster.tsx
+    - components/ui/toast.tsx
+    - components/ui/use-toast.ts
+    - __tests__/notificationsRegion.test.tsx
+  design: |
+    app/layout.tsx renders <Toaster /> (components/ui/toaster.tsx) on every page. Nothing in the app ever calls
+    toast() or useToast(): their only users are components/ui/toaster.tsx and components/ui/use-toast.ts themselves.
+    The game shows its messages through its own components (game-notification.tsx, word-found-toast.tsx,
+    mini-achievement.tsx and the sr-only aria-live block in game-board.tsx). So the Toaster only adds Radix Toast's
+    viewport: an always-empty list in a region labelled "Notifications (F8)", which a screen reader lists among the
+    page's landmarks and which F8 moves focus to. It also adds @radix-ui/react-toast to the code every visit loads.
+    1. app/layout.tsx drops the Toaster import and the <Toaster /> element. The body keeps {children}, its classes and
+       everything else; metadata and viewport do not change.
+    2. Delete components/ui/toaster.tsx, components/ui/toast.tsx and components/ui/use-toast.ts, which nothing else
+       imports once the layout stops.
+    3. __tests__/notificationsRegion.test.tsx mocks next/font/google as __tests__/shareImage.test.ts does, renders
+       RootLayout from app/layout.tsx with a child paragraph through react-dom/server renderToStaticMarkup, and expects
+       the child in the markup and no element whose aria-label starts with "Notifications".
+    Do not touch package.json or pnpm-lock.yaml (CLAUDE.md: code PRs touch no deps); an unimported package is not in
+    the page's download. Do not change the game's own notifications, the aria-live block, or any other components/ui file.
+    INVARIANT share-image-metadata: the page still tells chat apps the real size of the share image.
+  acceptance:
+    - claim: "A screen reader finds no empty Notifications region on the page."
+      proof: "unit test: WORDISLES-T14 the page has no empty notifications region"
+    - claim: "The unused toaster is gone."
+      proof: "file state: absent in components/ui/toaster.tsx"
+    - claim: "The unused toast hook is gone."
+      proof: "file state: absent in components/ui/use-toast.ts"
+    - claim: "invariant:share-image-metadata the page still tells chat apps the real size of the share image."
+      kind: guard
+      proof: "unit test: the page tells chat apps the real size of the share image"
+  rationale: |
+    Roadmap goal 3, "Learned in the first round" (decided): a new player scores a word without help "by touch, keyboard
+    or screen reader", and "The first board loads fast on a phone." This is the earliest goal with work left. Goals 1
+    and 2 have no work left that is not already filed, merged or in an open pull request.
+    Source: https://github.com/craigoley/v0-word-archipelago/blob/HEAD/plan/roadmap.md
+    What the user notices: a screen reader user moving through the page's landmarks no longer meets a "Notifications
+    (F8)" region that is always empty, and F8 no longer moves focus to nothing. On a phone the first board shows a
+    little sooner, because the page stops loading a notification library that it never uses. Every message the game
+    shows today still shows.
+    Settled by lookup: is this already filed or decided? -> no; no task in plan/tasks.d/ (WORDISLES-T1 to T13) touches
+      app/layout.tsx's Toaster or components/ui/.
+    Settled by lookup: does anything show a toast through it? -> no; toast( and useToast appear only in
+      components/ui/toaster.tsx and components/ui/use-toast.ts, and no test imports components/ui/toast*.
+    Settled by lookup: do the game's own messages depend on it? -> no; they render through game-notification.tsx,
+      word-found-toast.tsx, mini-achievement.tsx and the aria-live block in components/game-board.tsx.
+    Settled by lookup: can a test load app/layout.tsx? -> yes; __tests__/shareImage.test.ts imports it with
+      next/font/google mocked.
+    Settled by lookup: may the task remove @radix-ui/react-toast from package.json? -> no; CLAUDE.md says code PRs
+      touch no deps, and RECON.md calls trimming a runtime dep a separate decision.
+    Settled by lookup: is goal 1 or goal 2 left? -> no; see WORDISLES-T13's rationale (same lookups, same day).
+    Settled by lookup: is the rest of goal 3 filed? -> WORDISLES-T7 and T11 (merged), T10 (open PR #202), T12 (queued)
+      and T13 (filed with this task). None edits app/layout.tsx or components/ui/.
+    Settled by lookup: is this out of scope under "Not now"? -> no; it changes neither scoring nor saved progress and
+      adds no service.
+    Edits different files from every open pull request (#192, #202) and from WORDISLES-T12 and WORDISLES-T13, so it
+    can be built at the same time.
