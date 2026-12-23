@@ -30,10 +30,16 @@ export type { Objective }
 
 export type GameTheme = "tropical" | "sunset" | "stormy" | "volcanic"
 
+export interface BestWord {
+  word: string
+  points: number
+}
+
 interface GameState {
   islands: Island[]
   selectedIslands: string[]
   foundWords: string[]
+  bestWord: BestWord | null
   score: number
   timeLeft: number
   gameActive: boolean
@@ -97,6 +103,7 @@ const initialState: GameState = {
   islands: initialPuzzle.islands,
   selectedIslands: [],
   foundWords: [],
+  bestWord: null,
   score: 0,
   timeLeft: GAME_DURATION_SECONDS,
   gameActive: false,
@@ -284,6 +291,9 @@ export const gameSlice = createSlice({
 
         state.score += wordScore
         state.foundWords.push(word)
+        if (!state.bestWord || wordScore > state.bestWord.points) {
+          state.bestWord = { word, points: wordScore }
+        }
         state.successfulSubmission = true
 
         // Check if this is a bonus word (length >= 6)
@@ -399,6 +409,7 @@ export const gameSlice = createSlice({
       // A round always starts on the current hour's puzzle
       if (loadCurrentPuzzle(state)) {
         state.foundWords = []
+        state.bestWord = null
         state.score = 0
       }
 
@@ -436,6 +447,7 @@ export const gameSlice = createSlice({
         // Keep the same islands and objectives (same hour)
         state.selectedIslands = []
         state.foundWords = []
+        state.bestWord = null
         state.score = 0
         state.timeLeft = GAME_DURATION_SECONDS
         state.gameActive = false
@@ -477,6 +489,7 @@ export const gameSlice = createSlice({
       loadCurrentPuzzle(state)
       state.selectedIslands = []
       state.foundWords = []
+      state.bestWord = null
       state.score = 0
       state.timeLeft = GAME_DURATION_SECONDS
       state.gameActive = false
@@ -533,6 +546,7 @@ export const gameSlice = createSlice({
 
       if (loadCurrentPuzzle(state)) {
         state.foundWords = []
+        state.bestWord = null
         state.score = 0
         state.selectedIslands = []
         state.completedObjectives = []
@@ -563,6 +577,7 @@ export const gameSlice = createSlice({
       state.islands = []
       state.selectedIslands = []
       state.foundWords = []
+      state.bestWord = null
       state.score = 0
       state.objectives = []
       state.completedObjectives = []

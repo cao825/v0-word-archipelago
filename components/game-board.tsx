@@ -61,6 +61,7 @@ export default function GameBoard() {
   const islands = useAppSelector((state) => state.game.islands)
   const selectedIslands = useAppSelector((state) => state.game.selectedIslands)
   const foundWords = useAppSelector((state) => state.game.foundWords)
+  const bestWord = useAppSelector((state) => state.game.bestWord)
   const score = useAppSelector((state) => state.game.score)
   const timeLeft = useAppSelector((state) => state.game.timeLeft)
   const gameActive = useAppSelector((state) => state.game.gameActive)
@@ -488,6 +489,7 @@ export default function GameBoard() {
             key={round}
             score={score}
             foundWords={foundWords}
+            bestWord={bestWord}
             objectives={objectives}
             onResetGame={handleResetGameAfterReview}
             onShare={handleShareResults}
