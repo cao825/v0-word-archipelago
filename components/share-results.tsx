@@ -38,8 +38,16 @@ export default function ShareResults({
   const formattedDate = formatPuzzleDate(puzzleDate)
   const isDaily = puzzleDate.length === 10
   const wordSquares = isDaily ? shareRow(foundWords) : ""
-  const shareHeader = `🏝️ Word Isles${isDaily ? " Daily" : ""}: ${formattedDate}`
-  const shareText = `${shareHeader}${wordSquares ? `\n${wordSquares}` : ""}\n\n🏆 Score: ${score}\n📚 Words: ${foundWordsCount}\n🎯 Objectives: ${actualCompletedObjectives}/${totalObjectives}\n\nPlay now at ${SITE_URL}`
+  const shareText = [
+    `🏝️ Word Isles${isDaily ? " Daily" : ""}: ${formattedDate}`,
+    ...(isDaily ? [wordSquares] : []),
+    "",
+    `🏆 Score: ${score}`,
+    `📚 Words: ${foundWordsCount}`,
+    `🎯 Objectives: ${actualCompletedObjectives}/${totalObjectives}`,
+    "",
+    `Play now at ${SITE_URL}`,
+  ].join("\n")
 
   // Generate share image
   useEffect(() => {
@@ -105,7 +113,7 @@ export default function ShareResults({
               <span className="font-bold text-amber-400">WORD</span> ISLES
             </h3>
             <p className="text-sky-300">{formattedDate}</p>
-            {wordSquares && <p className="mt-1 text-xs text-white">{wordSquares}</p>}
+            {isDaily && <p className="mt-1 text-xs text-white">{wordSquares}</p>}
           </div>
 
           <div className="bg-sky-800/50 rounded-lg p-4 w-full mb-4">
