@@ -1,0 +1,91 @@
+import { configureStore } from "@reduxjs/toolkit"
+import { act } from "react"
+import { Provider } from "react-redux"
+import IslandButtons from "../components/island-buttons"
+import IslandMap from "../components/island-map"
+import { nextPicks } from "../lib/services/boardNavigation"
+import gameReducer, { gameSlice, selectIsland, tickTimer, type Island } from "../lib/slices/gameSlice"
+import { mount, unmountAll } from "./mount"
+
+vi.mock("framer-motion", () => ({ useReducedMotion: () => true }))
+
+const islands: Island[] = [
+  { id: "c", letter: "C", position: { x: 100, y: 100 }, size: 30, connections: ["a"] },
+  { id: "t", letter: "T", position: { x: 200, y: 100 }, size: 30, connections: ["a", "s"] },
+  { id: "a", letter: "A", position: { x: 100, y: 200 }, size: 30, connections: ["s", "c", "t"], multiplier: 2 },
+  { id: "s", letter: "S", position: { x: 200, y: 200 }, size: 30, connections: ["a", "t"] },
+]
+const activeGame = { ...gameSlice.getInitialState(), islands, gameActive: true }
+
+afterEach(() => {
+  unmountAll()
+  vi.restoreAllMocks()
+})
+
+it("WORDISLES-T7 the next picks are the unused islands linked to the last pick", () => {
+  expect(nextPicks(islands, ["c", "a"])).toEqual(["s", "t"])
+})
+
+it("WORDISLES-T7 no island is marked before the first pick", async () => {
+  expect(nextPicks(islands, [])).toEqual([])
+  await mount(<IslandButtons islands={islands} selectedIslands={[]} onPick={vi.fn()} onSubmit={vi.fn()} />)
+  expect(document.querySelectorAll('button[aria-label*="can come next"]')).toHaveLength(0)
+})
+
+it("WORDISLES-T7 a linked island's button says it can come next", async () => {
+  await mount(<IslandButtons islands={islands} selectedIslands={["c"]} onPick={vi.fn()} onSubmit={vi.fn()} />)
+  const marks = document.querySelectorAll('button[aria-label*="can come next"]')
+  expect([...marks].map((button) => button.getAttribute("aria-label"))).toEqual([
+    "A, 2 times points, linked to S, C, T, can come next",
+  ])
+})
+
+it("WORDISLES-T7 a pick that is not linked is still refused", () => {
+  const selected = gameReducer(activeGame, selectIsland("c"))
+  const refused = gameReducer(selected, selectIsland("t"))
+
+  expect(refused.selectedIslands).toEqual(["c"])
+  expect(refused.message).toBe("Islands must be connected!")
+  expect(refused.invalidIslandSelection).toBe("t")
+})
+
+it("WORDISLES-T7 the canvas marks the available islands and links only during play", async () => {
+  const canvas = document.createElement("canvas")
+  const context = canvas.getContext("2d")!
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(context)
+
+  const rings: number[][] = []
+  const brightLinks: number[][] = []
+  vi.mocked(context.clearRect).mockImplementation(() => {
+    rings.length = 0
+    brightLinks.length = 0
+  })
+  vi.mocked(context.stroke).mockImplementation(() => {
+    if (context.strokeStyle === "rgba(224, 242, 254, 0.8)") {
+      const [x, y] = vi.mocked(context.arc).mock.lastCall!
+      rings.push([x, y])
+    }
+    if (context.strokeStyle === "rgba(255, 255, 255, 0.85)") {
+      expect(vi.mocked(context.setLineDash).mock.lastCall?.[0]).toEqual([3, 3])
+      brightLinks.push([...vi.mocked(context.moveTo).mock.lastCall!, ...vi.mocked(context.lineTo).mock.lastCall!])
+    }
+  })
+
+  const initial = { ...activeGame, timeLeft: 1 }
+  const game = gameReducer(gameReducer(initial, selectIsland("c")), selectIsland("a"))
+  const store = configureStore({ reducer: { game: gameReducer }, preloadedState: { game } })
+  await mount(
+    <Provider store={store}>
+      <IslandMap islands={islands} selectedIslands={game.selectedIslands} onIslandClick={vi.fn()} gameActive />
+    </Provider>,
+  )
+  expect(rings).toEqual([[200, 100], [200, 200]])
+  expect(brightLinks).toEqual([[200, 100, 100, 200], [100, 200, 200, 200]])
+
+  await act(async () => {
+    store.dispatch(tickTimer())
+  })
+  expect(store.getState().game.selectedIslands).toEqual(["c", "a"])
+  expect(rings).toEqual([])
+  expect(brightLinks).toEqual([])
+})

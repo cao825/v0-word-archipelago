@@ -8,6 +8,7 @@ import { useSpring, animated } from "@react-spring/web"
 import { useReducedMotion } from "framer-motion"
 import { useDispatch, useSelector } from "react-redux"
 import { clearInvalidIslandSelection } from "../lib/slices/gameSlice"
+import { nextPicks } from "../lib/services/boardNavigation"
 import type { RootState } from "@/lib/store"
 
 // Add a new prop for handling pre-game clicks
@@ -59,6 +60,9 @@ export default function IslandMap({
 
   // Get the invalid island selection from Redux store
   const invalidIslandSelection = useSelector((state: RootState) => state.game.invalidIslandSelection)
+  // The gameActive prop also covers the board shown after the round ends.
+  const roundActive = useSelector((state: RootState) => state.game.gameActive)
+  const availablePicks = useMemo(() => new Set(nextPicks(islands, selectedIslands)), [islands, selectedIslands])
 
   // Add a new state to track incorrect island selections
   const [incorrectIsland, setIncorrectIsland] = useState<string | null>(null)
@@ -369,6 +373,7 @@ export default function IslandMap({
     ctx.clearRect(0, 0, canvas.width, canvas.height)
 
     const { oceanColors, skyColors, islandColors } = themeColors
+    const lastPicked = selectedIslands.at(-1)
 
     // Draw tropical ocean background
     const oceanGradient = ctx.createRadialGradient(300, 300, 0, 300, 300, 400)
@@ -435,10 +440,13 @@ export default function IslandMap({
               ctx.shadowBlur = 8
               ctx.setLineDash([]) // Solid line for selected
             } else {
-              // Subtle dotted line for normal connections
+              const isNextConnection =
+                roundActive &&
+                ((island.id === lastPicked && availablePicks.has(connectedId)) ||
+                  (connectedId === lastPicked && availablePicks.has(island.id)))
               ctx.setLineDash([3, 3])
-              ctx.strokeStyle = "rgba(255, 255, 255, 0.3)"
-              ctx.lineWidth = 1.5
+              ctx.strokeStyle = isNextConnection ? "rgba(255, 255, 255, 0.85)" : "rgba(255, 255, 255, 0.3)"
+              ctx.lineWidth = isNextConnection ? 2.5 : 1.5
               ctx.shadowBlur = 0
             }
 
@@ -453,12 +461,24 @@ export default function IslandMap({
     // Draw islands - optimized to reduce calculations
     islands.forEach((island) => {
       const isSelected = selectedIslands.includes(island.id)
-      const isLastSelected = selectedIslands.length > 0 && selectedIslands[selectedIslands.length - 1] === island.id
+      const isLastSelected = lastPicked === island.id
       const isJustClicked = lastClickedIsland === island.id
       const isIncorrect = incorrectIsland === island.id || invalidIslandSelection === island.id
       const shape = islandShapes[island.id]
 
       if (!shape) return
+
+      if (roundActive && availablePicks.has(island.id)) {
+        ctx.save()
+        ctx.beginPath()
+        ctx.arc(island.position.x, island.position.y, island.size * 1.15, 0, Math.PI * 2)
+        ctx.strokeStyle = "rgba(224, 242, 254, 0.8)"
+        ctx.lineWidth = 3
+        ctx.shadowColor = "#e0f2fe"
+        ctx.shadowBlur = 6
+        ctx.stroke()
+        ctx.restore()
+      }
 
       // Add visual feedback for incorrect selection
       if (isIncorrect) {
@@ -754,6 +774,8 @@ export default function IslandMap({
   }, [
     islands,
     selectedIslands,
+    roundActive,
+    availablePicks,
     islandShapes,
     time,
     themeColors,
