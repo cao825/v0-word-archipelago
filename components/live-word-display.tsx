@@ -24,9 +24,9 @@ export default function LiveWordDisplay({
   const getTextColor = () => {
     if (invalidSubmission) return "text-red-500"
     if (duplicateSubmission) return "text-amber-500"
-    if (displayWord.length >= 2) {
-      return isValid ? "text-emerald-400" : "text-red-400"
-    }
+    // Only "already found" is known while spelling; never signal green for
+    // letters the game has not checked.
+    if (displayWord.length >= 2 && !isValid) return "text-red-400"
     return "text-white"
   }
 
