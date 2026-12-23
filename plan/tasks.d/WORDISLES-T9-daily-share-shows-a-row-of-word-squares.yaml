@@ -1,0 +1,58 @@
+- id: WORDISLES-T9
+  title: "share: the daily result shares a row of squares, one per word, that hides the words"
+  repo: v0-word-archipelago
+  type: implement
+  status: queued
+  attempts: 0
+  origin: architect
+  verify: auto
+  risk: high # one change across the files that must agree (Rule 19)
+  band_meaning: span
+  priority: 2
+  files:
+    - lib/services/shareRow.ts
+    - components/share-results.tsx
+    - __tests__/shareRow.test.tsx
+  design: |
+    The daily share text is three numbers (score, words, objectives) and a link. Nothing in it shows how the round went,
+    so a friend reading it sees no shape to compare with their own.
+    1. lib/services/shareRow.ts adds shareRow(foundWords: string[]): string, a pure function. It returns one square per
+       found word, in the order found: 🟦 for a word shorter than 5 letters, 🟩 for 5 letters, 🟨 for
+       BONUS_WORD_MIN_LENGTH (lib/constants.ts) letters or more. After 15 squares it stops and adds " +N" for the rest.
+       With no words it returns "⬜". It never puts a letter in the row.
+    2. components/share-results.tsx reads foundWords from the store with useSelector, as it already does for
+       completedObjectives, so its props and its two callers do not change. For a daily puzzle (puzzleDate of 10
+       characters) the share text carries shareRow(foundWords) on its own line after the date line, and the share card
+       shows the same row under the date. An hourly share text and card do not change.
+    Do not change the Copy Game Link button, the image download, any reducer or the scoring.
+    INVARIANT site-link-kept: the copied text still ends with the link to the real site, and Copy Game Link still copies it.
+  acceptance:
+    - claim: "Each found word becomes one square whose colour comes from its length, in the order found."
+      proof: "unit test: WORDISLES-T9 the row has one square per word coloured by its length"
+    - claim: "A long round stays short: after 15 squares the row adds a count."
+      proof: "unit test: WORDISLES-T9 the row stops at 15 squares and counts the rest"
+    - claim: "The daily share text carries the row and none of the found words."
+      proof: "unit test: WORDISLES-T9 the daily share text has the row and no found word"
+    - claim: "An hourly share text has no row."
+      proof: "unit test: WORDISLES-T9 the hourly share text has no row"
+    - claim: "The share text is built from the shared function."
+      proof: "grep: shareRow( in components/share-results.tsx"
+    - claim: "invariant:site-link-kept the copied text and link still lead to the real site."
+      kind: guard
+      proof: "unit test: copies text and a link that lead to the real site"
+  rationale: |
+    Roadmap goal 5, "A result worth sharing" (proposed): the daily result shares as a short picture of the round that
+    does not give the words away. Decided goals 1 to 3 have no unfiled work, and goal 4 is WORDISLES-T8.
+    Source: https://github.com/craigoley/v0-word-archipelago/blob/HEAD/plan/roadmap.md
+    What the user notices: Share or Copy Results on a daily round now pastes a line of coloured squares, one per word,
+    so friends see how many words and how many long ones they found without learning any word of today's puzzle.
+    Settled by lookup: is this already filed or decided? -> no; WORDISLES-T5 (merged) only shrank og-image.png, and no
+      other task touches the share text (plan/tasks.d/).
+    Settled by lookup: what does the share text hold today? -> date, score, word count, objectives and the site link,
+      with no picture of the round (components/share-results.tsx shareText).
+    Settled by lookup: does the share text give words away today? -> no; it names no word, and this task keeps that.
+    Settled by lookup: are the found words in order and in the store? -> yes; submitWord pushes each word onto
+      state.game.foundWords (lib/slices/gameSlice.ts).
+    Settled by lookup: is this out of scope under "Not now"? -> no; it changes neither scoring nor saved progress and
+      sends nothing to a server.
+    Edits different files from WORDISLES-T8, so the two can be built at the same time.

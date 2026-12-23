@@ -1,0 +1,68 @@
+- id: WORDISLES-T8
+  title: "results: the round's results list the longest words the board held"
+  repo: v0-word-archipelago
+  type: implement
+  status: queued
+  attempts: 0
+  origin: architect
+  verify: auto
+  risk: high # one change across the files that must agree (Rule 19)
+  band_meaning: span
+  priority: 2
+  files:
+    - lib/services/boardSolver.ts
+    - components/missed-words.tsx
+    - components/game-over-modal.tsx
+    - __tests__/missedWords.test.tsx
+  design: |
+    When the timer ends, the results show only the words the player found. The player never learns which long words the
+    board held, although findBoardWords (lib/services/boardSolver.ts) already lists every word the game would accept on it.
+    1. lib/services/boardSolver.ts adds longestBoardWords(islands, foundWords, count): { word, found }[], a pure function.
+       It takes findBoardWords(islands), keeps words of MIN_WORD_LENGTH (lib/constants.ts) letters or more, sorts them by
+       length, longest first, then alphabetically, and returns the first `count`. found is true when the word is in
+       foundWords (compared in lower case). Same board, same list.
+    2. components/missed-words.tsx reads islands from the store and shows those 5 words in upper case under the heading
+       "Longest words on this board", each with its letter count. A word the player found is marked "found"; the others are not.
+       It computes the board's words with useMemo on islands only, so a new found word during play does not search the
+       board again (the results modal is pre-rendered while hidden). It renders nothing when the board has no words.
+    3. components/game-over-modal.tsx renders <MissedWords foundWords={foundWords} /> after the Game Highlights block, on
+       the results view only (not on the score submission or share views). Change nothing else in that file.
+    The list is never added to the share text or the share card. Do not change findBoardWords, the board generator,
+    any reducer or the scoring.
+    INVARIANT solver-unchanged: findBoardWords returns the same words as before, so boards and goals stay the same.
+  acceptance:
+    - claim: "The longest words of a board come first, and a word the player found is marked as found."
+      proof: "unit test: WORDISLES-T8 the longest board words come first and found ones are marked"
+    - claim: "Words shorter than the minimum length are never listed."
+      proof: "unit test: WORDISLES-T8 words shorter than the minimum length are left out"
+    - claim: "The results screen shows the longest words after a round."
+      proof: "unit test: WORDISLES-T8 the results screen lists the longest words on this board"
+    - claim: "The results screen draws the list from the shared function."
+      proof: "grep: longestBoardWords( in components/missed-words.tsx"
+    - claim: "invariant:solver-unchanged findBoardWords still follows connections and uses each island once."
+      kind: guard
+      proof: "unit test: follows connections and uses each island once"
+  rationale: |
+    Roadmap goal 4, "See what you missed" (proposed): after a round, show the longest words that the board held.
+    Decided goals 1 to 3 have no work left that is not already filed, so this is the earliest goal with work left.
+    Source: https://github.com/craigoley/v0-word-archipelago/blob/HEAD/plan/roadmap.md
+    What the user notices: when the two minutes end, the results list the five longest words hidden in that board and
+    mark the ones they found, so they learn what to look for next time and have a reason to come back.
+    Settled by lookup: is this already filed or decided? -> no; WORDISLES-T1 to T7 cover the word list, period boards,
+      best word, CLAUDE.md, the share image, the review workflow and the next-pick glow (plan/tasks.d/).
+    Settled by lookup: do the results show any word the player did not find? -> no; Game Highlights only sorts foundWords
+      (components/game-over-modal.tsx).
+    Settled by lookup: can the board's words be listed without new search code? -> yes; findBoardWords(islands) returns
+      every acceptable word and already runs at page load (lib/services/boardSolver.ts, lib/utils/islandGenerator.ts).
+    Settled by lookup: is the board still in the store on the results screen? -> yes; the timer end sets gameOver and
+      keeps islands, and a new puzzle loads only on Play Again (lib/slices/gameSlice.ts, components/game-over-modal.tsx).
+    Settled by lookup: is goal 1 left? -> no; the shared hourly and daily boards and the device streak exist
+      (lib/utils/puzzleClock.ts, lib/services/dailyStats.ts).
+    Settled by lookup: is goal 2 left? -> no; validation and reachable goals are tested (__tests__/puzzleQuality.test.ts),
+      the period boards are WORDISLES-T2 (merged) and the best word is WORDISLES-T3 (filed, held).
+    Settled by lookup: is goal 3 left? -> no; the pre-game text names the dotted-line rule and keyboard and screen reader
+      play exist (components/game-board.tsx, components/island-buttons.tsx); the next-pick glow is WORDISLES-T7 (open
+      PR #179) and the smaller word list is WORDISLES-T1 (filed, held).
+    Settled by lookup: is this out of scope under "Not now"? -> no; it changes neither scoring nor saved progress and
+      sends nothing to a server.
+    Shares components/game-over-modal.tsx with WORDISLES-T3 (held); this task adds one line there, so do not batch the two.
