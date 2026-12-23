@@ -1,5 +1,13 @@
 import type { Island } from "../slices/gameSlice"
 
+export function nextPicks(islands: readonly Island[], selectedIslands: readonly string[]): string[] {
+  const lastPickedId = selectedIslands.at(-1)
+  if (lastPickedId === undefined) return []
+
+  const lastPicked = islands.find((island) => island.id === lastPickedId)
+  return lastPicked?.connections.filter((id) => !selectedIslands.includes(id)) ?? []
+}
+
 const DIRECTIONS = {
   ArrowUp: { x: 0, y: -1 },
   ArrowDown: { x: 0, y: 1 },
