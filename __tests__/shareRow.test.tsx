@@ -66,11 +66,15 @@ it("WORDISLES-T9 the daily share text has the row and no found word", async () =
     `Play now at ${SITE_URL}`,
   ].join("\n")
 
-  expect(pageText()).toContain(`Dec 22, 2026${row}`)
+  const date = [...document.querySelectorAll("p")].find((paragraph) => paragraph.textContent === "Dec 22, 2026")
+  expect(date?.nextElementSibling?.textContent).toBe(row)
   await click("Share")
   await click("Copy Results")
   expect(share).toHaveBeenCalledWith({ text: expected })
-  expect(writeText).toHaveBeenCalledWith(expected)
+  expect(writeText).toHaveBeenNthCalledWith(1, expected)
+
+  await click("Copy Game Link")
+  expect(writeText).toHaveBeenNthCalledWith(2, SITE_URL)
 })
 
 it("WORDISLES-T9 the hourly share text has no row", async () => {
