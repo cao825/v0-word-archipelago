@@ -8,8 +8,8 @@ export default defineConfig({
   testDir: "./e2e/play",
   testMatch: /\.play\.ts$/,
   retries: 0,
-  // One player each, side by side, so all three rounds take as long as one
-  workers: 3,
+  // One player each, side by side, so all rounds take as long as one
+  workers: 4,
   timeout: 240_000,
   globalSetup: "./e2e/play/setup.ts",
   globalTeardown: "./e2e/play/teardown.ts",

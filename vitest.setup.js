@@ -8,6 +8,12 @@ HTMLCanvasElement.prototype.getContext = vi.fn(() => ({
   arc: vi.fn(),
   fill: vi.fn(),
   stroke: vi.fn(),
+  quadraticCurveTo: vi.fn(),
+  setTransform: vi.fn(),
+  drawImage: vi.fn(),
+  createLinearGradient: vi.fn(() => ({
+    addColorStop: vi.fn(),
+  })),
   closePath: vi.fn(),
   clip: vi.fn(),
   createRadialGradient: vi.fn(() => ({

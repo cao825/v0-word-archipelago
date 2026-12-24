@@ -1,6 +1,6 @@
 "use client"
 
-import { motion, AnimatePresence } from "framer-motion"
+import { motion } from "framer-motion"
 import { MIN_WORD_LENGTH } from "@/lib/constants"
 
 interface LiveWordDisplayProps {
@@ -36,48 +36,33 @@ export default function LiveWordDisplay({
   // single letter stays picked, so the reason must not depend on an empty word.
   const refusal = (invalidSubmission || duplicateSubmission) && message
 
+  // Nothing here waits for an animation: a swipe adds letters faster than one would end
   return (
-    <div className="h-8 flex items-center justify-center transition-all duration-300">
-      <AnimatePresence mode="wait">
-        {refusal ? (
-          <motion.div
-            key={refusal}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.1 }}
-            className="flex items-center gap-2"
-          >
-            {displayWord && (
-              <div className={`font-mono font-bold text-lg tracking-wider ${getTextColor()}`}>{displayWord}</div>
-            )}
-            {/* The board's own live region already says this to a screen reader */}
-            <div aria-hidden="true" className="rounded-full bg-slate-900/80 px-3 py-0.5 text-sm font-bold text-amber-300">
-              {refusal}
-            </div>
-          </motion.div>
-        ) : displayWord ? (
-          <motion.div
-            key={displayWord}
-            initial={{ opacity: 0, y: -5 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 5 }}
-            className={`font-mono font-bold text-lg tracking-wider ${getTextColor()}`}
-          >
-            {displayWord}
-          </motion.div>
-        ) : (
-          <motion.div
-            key="empty"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="text-sm text-sky-100"
-          >
-            Link islands to spell words of {MIN_WORD_LENGTH} letters or more
-          </motion.div>
-        )}
-      </AnimatePresence>
+    <div className="flex h-10 items-center justify-center gap-2">
+      {displayWord && (
+        <div className={`flex gap-1 font-mono text-xl font-bold ${getTextColor()}`}>
+          {[...displayWord].map((letter, index) => (
+            <motion.span
+              key={index}
+              initial={{ scale: 0.6 }}
+              animate={{ scale: 1 }}
+              transition={{ duration: 0.12 }}
+              className="flex h-8 w-7 items-center justify-center rounded-md bg-sky-950/70 ring-1 ring-white/25"
+            >
+              {letter}
+            </motion.span>
+          ))}
+        </div>
+      )}
+      {refusal && (
+        // The board's own live region already says this to a screen reader
+        <p aria-hidden="true" className="rounded-full bg-slate-900/80 px-3 py-0.5 text-sm font-bold text-amber-300">
+          {refusal}
+        </p>
+      )}
+      {!displayWord && !refusal && (
+        <p className="text-sm text-sky-100">Slide or tap along the lines to spell {MIN_WORD_LENGTH} letters or more</p>
+      )}
     </div>
   )
 }

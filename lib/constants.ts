@@ -41,6 +41,12 @@ export const ISLAND_COUNT_VARIANCE = 5
 export const BOARD_SIZE = 600
 /** Minimum distance between two islands, in px. */
 export const MIN_ISLAND_DISTANCE = 85
+/**
+ * The first UTC day whose links keep clear of other islands. Earlier puzzles keep the links that
+ * they were played with, so everyone has the same board and saved words stay on it. This must be
+ * a day that has not begun when the change goes live. Random boards have the new links from the start.
+ */
+export const CLEAR_LINKS_FROM = "2026-12-27"
 /** Probability that an island gets a score multiplier. */
 export const MULTIPLIER_CHANCE = 0.2
 /** Probability (of multiplier islands) that the multiplier is 3x rather than 2x. */

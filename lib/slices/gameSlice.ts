@@ -16,6 +16,7 @@ import {
   BONUS_WORD_MIN_LENGTH,
   ISLAND_SELECTED_MESSAGE,
   ROUND_START_TOLERANCE_MS,
+  CLEAR_LINKS_FROM,
 } from "../constants"
 
 export interface Island {
@@ -101,7 +102,8 @@ const TOO_SHORT_MESSAGE = `Words must be at least ${MIN_WORD_LENGTH} letters lon
 // Build the board and its objectives for one puzzle id. Same id, same puzzle.
 const createPuzzle = (timestamp: string): { islands: Island[]; objectives: Objective[] } => {
   const seed = seedRandom(timestamp)
-  const islands = generateIslands(seed)
+  // A random puzzle's id sorts after every date
+  const islands = generateIslands(seed, timestamp >= CLEAR_LINKS_FROM)
   return { islands, objectives: generateObjectives(seed, islands, timestamp) }
 }
 
@@ -195,6 +197,9 @@ export const gameSlice = createSlice({
 
       // If no islands selected yet, just add this one
       if (state.selectedIslands.length === 0) {
+        // The next word begins, so stop showing why the last one was refused
+        state.invalidSubmission = false
+        state.duplicateSubmission = false
         state.selectedIslands.push(islandId)
         return
       }

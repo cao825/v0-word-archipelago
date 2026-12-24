@@ -67,6 +67,8 @@
     - claim: "A word completes a vowels goal or a pair goal only when it has the vowels or the pair."
       proof: "unit test: WORDISLES-T25 a word completes a vowels goal or a pair goal only when it has them"
     - claim: "Every hourly puzzle from the change on has three goals, each reachable on its board."
+      # marked 2026-12-24: today's goals are reachable too, so this test passes on main as well
+      kind: guard
       proof: "unit test: WORDISLES-T25 every hourly puzzle from the change on has three goals that can all be completed"
     - claim: "Players of puzzles from the change on meet the two new goal kinds."
       proof: "unit test: WORDISLES-T25 the new goal kinds appear on puzzles from the change on"

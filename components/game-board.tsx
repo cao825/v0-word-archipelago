@@ -52,6 +52,7 @@ import AudioManager from "./audio-manager"
 import PointsAnimation from "./points-animation"
 import NextPuzzleCountdown from "./next-puzzle-countdown"
 import PastDaysList from "./past-days-list"
+import { RoundGoals, RoundWords } from "./round-progress"
 import PuzzleModePicker from "./puzzle-mode-picker"
 import CompactTopBar from "./compact-top-bar"
 import FloatingGameControls from "./floating-game-controls"
@@ -161,6 +162,15 @@ export default function GameBoard() {
     dispatch(hidePointsAnimation())
   }
 
+  // A swipe can end before the next render, so it says which islands it picked
+  const handleSubmitWord = (path: string[] = selectedIslands) => {
+    currentWordRef.current = path
+      .map((id) => islands.find((island) => island.id === id)?.letter ?? "")
+      .join("")
+      .toLowerCase()
+    dispatch(submitWord())
+  }
+
   // Keyboard handlers
   const handleKeyDown = useEffectEvent((e: KeyboardEvent) => {
     const target = e.target instanceof Element ? e.target : null
@@ -168,7 +178,7 @@ export default function GameBoard() {
     if (target?.closest("[role=dialog]")) return
 
     if (e.key === "Enter" && selectedIslands.length > 0 && !target?.closest("button, a, input")) {
-      dispatch(submitWord())
+      handleSubmitWord()
     } else if (e.key === "Escape") {
       dispatch(resetInvalidSubmission())
       dispatch(resetSelection())
@@ -190,27 +200,6 @@ export default function GameBoard() {
       dispatch(resetInvalidSubmission())
       dispatch(selectIsland(id))
     }
-  }
-
-  const handleIslandDoubleTap = (id: string) => {
-    if (gameActive && selectedIslands.length > 0) {
-      if (selectedIslands[selectedIslands.length - 1] === id) {
-        dispatch(submitWord())
-      }
-    }
-  }
-
-  const handleSubmitWord = () => {
-    const word = selectedIslands
-      .map((id) => {
-        const island = islands.find((i) => i.id === id)
-        return island ? island.letter : ""
-      })
-      .join("")
-      .toLowerCase()
-
-    currentWordRef.current = word
-    dispatch(submitWord())
   }
 
   const handleResetSelection = () => {
@@ -270,6 +259,7 @@ export default function GameBoard() {
     if (openPlayedPuzzle(isClockMode(puzzleMode) ? currentPuzzleId(puzzleMode) : puzzleDate)) return
 
     setPickerNotice("")
+    setShowGameNotification(false)
     dispatch(startGame())
     if (puzzleMode === "hourly") noteRoundStart(currentPuzzleId("hourly"))
     setRound((previous) => previous + 1)
@@ -345,10 +335,9 @@ export default function GameBoard() {
     setWordFoundToast((prev) => ({ ...prev, visible: false }))
   }
 
-  const handlePreGameClick = () => {
-    if (!gameActive) {
-      handleStartGame()
-    }
+  // A stray tap must not start a puzzle that can be played only once
+  const handleIdleTap = () => {
+    setShowGameNotification(!gameOver)
   }
 
   const handleCloseGameNotification = () => {
@@ -420,12 +409,8 @@ export default function GameBoard() {
     setShowShareModal(true)
   }
 
-  const handleInvalidIslandClick = (event: React.MouseEvent, islandId: string) => {
-    const rect = event.currentTarget.getBoundingClientRect()
-    const x = event.clientX - rect.left
-    const y = event.clientY - rect.top
-
-    setInvalidClickPosition({ x, y })
+  const handleRefusedTap = (position: { x: number; y: number }) => {
+    setInvalidClickPosition(position)
     setInvalidIslandClick(true)
 
     setTimeout(() => {
@@ -454,12 +439,6 @@ export default function GameBoard() {
     <>
       <div className="flex flex-col transition-all duration-300" ref={gameAreaRef}>
         <AudioManager />
-        <PointsAnimation
-          points={pointsAnimation.points}
-          isVisible={pointsAnimation.isVisible}
-          onComplete={handlePointsAnimationComplete}
-        />
-
         <Activity mode={showGameNotification ? "visible" : "hidden"}>
           <GameNotification
             isVisible={showGameNotification}
@@ -468,22 +447,30 @@ export default function GameBoard() {
           />
         </Activity>
 
-        <NoticeStack>
-          <WordFoundToast
-            word={wordFoundToast.word}
-            points={wordFoundToast.points}
-            isVisible={wordFoundToast.visible}
-            onClose={handleCloseWordFoundToast}
-            comboCount={comboCount}
-            multiplier={highestMultiplier}
+        {/* News about the last word makes way as soon as the next one begins */}
+        <div className={`transition-opacity duration-150 ${currentWord ? "opacity-0" : ""}`}>
+          <PointsAnimation
+            points={pointsAnimation.points}
+            isVisible={pointsAnimation.isVisible}
+            onComplete={handlePointsAnimationComplete}
           />
-          <MiniAchievement
-            title={miniAchievement.title}
-            isVisible={miniAchievement.visible}
-            onClose={handleCloseMiniAchievement}
-          />
-          <ObjectiveCompleteNotification />
-        </NoticeStack>
+          <NoticeStack>
+            <WordFoundToast
+              word={wordFoundToast.word}
+              points={wordFoundToast.points}
+              isVisible={wordFoundToast.visible}
+              onClose={handleCloseWordFoundToast}
+              comboCount={comboCount}
+              multiplier={highestMultiplier}
+            />
+            <MiniAchievement
+              title={miniAchievement.title}
+              isVisible={miniAchievement.visible}
+              onClose={handleCloseMiniAchievement}
+            />
+            <ObjectiveCompleteNotification />
+          </NoticeStack>
+        </div>
         <LeaderboardButton isVisible={!gameActive} />
 
         {gameActive && (
@@ -541,7 +528,7 @@ export default function GameBoard() {
                 <NextPuzzleCountdown mode={puzzleMode} />
               )}
               <p className="px-4 text-center text-sm text-sky-100">
-                Follow the dotted lines from island to island to spell words of {MIN_WORD_LENGTH} letters or more. You have{" "}
+                Slide along the dotted lines from island to island to spell words of {MIN_WORD_LENGTH} letters or more. You have{" "}
                 {GAME_DURATION_SECONDS / 60} minutes, and the letters appear when you start.
                 {isPlayedOnce(puzzleMode) && " You can play this puzzle once, and its clock does not stop if you leave."}
               </p>
@@ -551,51 +538,65 @@ export default function GameBoard() {
           )}
 
           <div
-            className="w-full mx-auto transition-all duration-300"
-            style={{
-              aspectRatio: "1/1",
-              maxWidth: "600px",
-              minHeight: "400px",
-            }}
+            className={
+              gameActive
+                ? "grid items-start gap-x-8 gap-y-3 sm:landscape:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]"
+                : "flex justify-center"
+            }
           >
-            <div className="relative">
-              <IslandFeedback isActive={invalidIslandClick} position={invalidClickPosition} />
-              <IslandMap
-                islands={shownIslands}
-                selectedIslands={selectedIslands}
-                onIslandClick={handleIslandClick}
-                onIslandDoubleTap={handleIslandDoubleTap}
-                onPreGameClick={handlePreGameClick}
-                theme={theme}
-                invalidSubmission={invalidSubmission}
-                successfulSubmission={successfulSubmission}
-                onInvalidIslandClick={handleInvalidIslandClick}
-                gameActive={gameActive || gameOver}
-              />
-              {gameActive && (
-                <IslandButtons
-                  islands={islands}
+            <div className="sm:landscape:order-2">
+              {/* As big as the screen allows with the controls in view. On a phone on its side, the whole board comes first. */}
+              <div
+                className={`relative mx-auto w-[min(max(100dvh-var(--around),min(var(--least),100dvh-6.5rem)),640px,100vw-1.5rem)] transition-[width] duration-300 ${
+                  gameActive
+                    ? "[--around:16.5rem] [--least:260px] sm:landscape:[--around:14rem] sm:landscape:[--least:320px]"
+                    : "[--around:23rem] [--least:320px]"
+                }`}
+              >
+                <IslandFeedback isActive={invalidIslandClick} position={invalidClickPosition} />
+                <IslandMap
+                  islands={shownIslands}
                   selectedIslands={selectedIslands}
-                  onPick={handleIslandClick}
-                  onSubmit={handleSubmitWord}
+                  onSubmitWord={handleSubmitWord}
+                  onIdleTap={handleIdleTap}
+                  onRefusedTap={handleRefusedTap}
+                  theme={theme}
+                  invalidSubmission={invalidSubmission}
+                  successfulSubmission={successfulSubmission}
                 />
+                {gameActive && (
+                  <IslandButtons
+                    islands={islands}
+                    selectedIslands={selectedIslands}
+                    onPick={handleIslandClick}
+                    onSubmit={() => handleSubmitWord()}
+                  />
+                )}
+              </div>
+
+              {gameActive && (
+                <div className="mt-3">
+                  <WordControls
+                    currentWord={currentWord}
+                    selectedIslands={selectedIslands}
+                    onSubmitWord={() => handleSubmitWord()}
+                    onResetSelection={handleResetSelection}
+                    isMobile={isMobile}
+                  />
+                </div>
               )}
             </div>
+
+            {gameActive && (
+              <>
+                <RoundGoals objectives={objectives} completedIds={completedObjectives} />
+                <RoundWords words={foundWords} />
+              </>
+            )}
           </div>
-
-          {gameActive && (
-            <WordControls
-              currentWord={currentWord}
-              selectedIslands={selectedIslands}
-              onSubmitWord={handleSubmitWord}
-              onResetSelection={handleResetSelection}
-              isMobile={isMobile}
-            />
-          )}
+          {/* The Start button and the trophy float here, so the board can be scrolled clear of them */}
+          {!gameActive && !gameOver && <div className="h-20" />}
         </div>
-
-        {/* Room to scroll the board clear of the buttons pinned to the bottom of the screen */}
-        {!gameActive && !gameOver && <div className="h-20" />}
 
         {!gameOver && (
           <FloatingGameControls
