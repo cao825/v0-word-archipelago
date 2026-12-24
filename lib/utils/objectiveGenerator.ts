@@ -19,7 +19,24 @@ export interface Objective {
 /**
  * Valid objective types - simplified to make more reliable
  */
-export type ObjectiveType = "length" | "startsWith" | "endsWith" | "contains"
+export type ObjectiveType = "length" | "startsWith" | "endsWith" | "contains" | "vowels" | "pair"
+
+/**
+ * The first day whose puzzles may ask for the "vowels" and "pair" goals. Goals are made again from
+ * the puzzle id each time, so an earlier puzzle, which someone may have played, keeps its goals.
+ */
+export const NEW_GOAL_KINDS_FROM = "2027-02-01"
+
+/**
+ * Whether a puzzle may be dealt the newer goal kinds. Dated puzzles (YYYY-MM-DD, optionally -HH) do
+ * from NEW_GOAL_KINDS_FROM on; any other id (a random board, never saved or reopened) always does;
+ * no id never does.
+ */
+export function usesNewGoalKinds(puzzleId?: string): boolean {
+  if (puzzleId === undefined) return false
+  if (/^\d{4}-\d{2}-\d{2}/.test(puzzleId)) return puzzleId.slice(0, 10) >= NEW_GOAL_KINDS_FROM
+  return true
+}
 
 /**
  * Checks if a word has at least N vowels
@@ -127,6 +144,20 @@ export function checkWordAgainstObjective(word: string, objective: Objective): b
         console.debug(`[contains] ${normalizedWord}.includes(${param}): ${result}`)
         return result
       }
+      case "vowels": {
+        const needed =
+          typeof objective.parameter === "number"
+            ? objective.parameter
+            : Number.parseInt(String(objective.parameter), 10)
+        if (isNaN(needed)) return false
+        return hasAtLeastNVowels(normalizedWord, needed)
+      }
+      case "pair": {
+        if (!objective.parameter || typeof objective.parameter !== "string") return false
+        const param = objective.parameter.toLowerCase().trim()
+        if (param.length !== 2) return false
+        return normalizedWord.includes(param)
+      }
       default:
         console.warn(`Unknown objective type: ${objective.type}`)
         return false
@@ -210,9 +241,10 @@ export function checkObjectives(word: string, objectives: Objective[], completed
  * Generates objectives based on the current islands and seed
  * @param seed - Function that returns a random number between 0 and 1
  * @param islands - Array of island objects
+ * @param puzzleId - The puzzle's id; the newer goal kinds are dealt only when usesNewGoalKinds(puzzleId)
  * @returns Array of objectives
  */
-export function generateObjectives(seed: () => number, islands: any[]): Objective[] {
+export function generateObjectives(seed: () => number, islands: any[], puzzleId?: string): Objective[] {
   // Safety check for islands
   if (!islands || !Array.isArray(islands)) {
     console.error("Invalid islands data provided to generateObjectives")
@@ -230,8 +262,24 @@ export function generateObjectives(seed: () => number, islands: any[]): Objectiv
     const canComplete = (matches: (word: string) => boolean) => boardWords.length === 0 || boardWords.some(matches)
     const boardLetters = [...new Set(islands.map((island) => island.letter?.toLowerCase() || ""))].filter(Boolean)
 
+    // Every two-letter pair of islands joined by a line, in both orders
+    const boardPairs: string[] = []
+    for (const island of islands) {
+      for (const connectionId of island.connections ?? []) {
+        const other = islands.find((candidate) => candidate.id === connectionId)
+        const pair = `${island.letter ?? ""}${other?.letter ?? ""}`.toLowerCase()
+        if (pair.length === 2 && !boardPairs.includes(pair)) boardPairs.push(pair)
+      }
+    }
+
     // Define objective types and their generation/validation logic
-    const objectiveTypes = [
+    const objectiveTypes: {
+      type: ObjectiveType
+      description: string
+      generateParameter: () => string | number
+      allParameters: (string | number)[]
+      checkCompletion: (word: string, parameter: string | number) => boolean
+    }[] = [
       {
         type: "length" as ObjectiveType,
         description: "Find a word with {parameter} letters",
@@ -298,6 +346,27 @@ export function generateObjectives(seed: () => number, islands: any[]): Objectiv
         },
       },
     ]
+
+    if (usesNewGoalKinds(puzzleId)) {
+      objectiveTypes.push(
+        {
+          type: "vowels",
+          description: "Find a word with {parameter} or more vowels",
+          generateParameter: () => [2, 3, 4][Math.floor(seed() * 3)],
+          allParameters: [2, 3, 4],
+          checkCompletion: (word: string, parameter: string | number): boolean =>
+            hasAtLeastNVowels(word, typeof parameter === "number" ? parameter : Number.parseInt(parameter, 10)),
+        },
+        {
+          type: "pair",
+          description: "Find a word containing '{parameter}'",
+          generateParameter: () => (boardPairs.length === 0 ? "aa" : boardPairs[Math.floor(seed() * boardPairs.length)]),
+          allParameters: boardPairs,
+          checkCompletion: (word: string, parameter: string | number): boolean =>
+            typeof parameter === "string" && parameter.length === 2 && word.toLowerCase().includes(parameter.toLowerCase()),
+        },
+      )
+    }
 
     // Generate 3 unique objectives
     const maxAttempts = 20 // Prevent infinite loops
@@ -396,4 +465,4 @@ export function generateObjectives(seed: () => number, islands: any[]): Objectiv
 }
 
 // Export objective types for testing
-export const objectiveTypes: ObjectiveType[] = ["length", "startsWith", "endsWith", "contains"]
+export const objectiveTypes: ObjectiveType[] = ["length", "startsWith", "endsWith", "contains", "vowels", "pair"]

@@ -104,7 +104,7 @@ const createPuzzle = (timestamp: string): { islands: Island[]; objectives: Objec
   const seed = seedRandom(timestamp)
   // A random puzzle's id sorts after every date
   const islands = generateIslands(seed, timestamp >= CLEAR_LINKS_FROM)
-  return { islands, objectives: generateObjectives(seed, islands) }
+  return { islands, objectives: generateObjectives(seed, islands, timestamp) }
 }
 
 const hourlyTimestamp = currentPuzzleId("hourly")
