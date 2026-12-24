@@ -127,7 +127,7 @@ describe("the word line after a refused word", () => {
         message="Word found! +10 points"
       />,
     )
-    expect(pageText()).toContain("Link islands to spell words")
+    expect(pageText()).toContain("Slide or tap along the lines")
     expect(pageText()).not.toContain("Word found")
   })
 })

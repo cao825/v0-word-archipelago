@@ -183,7 +183,9 @@ export default function MobileSettingsSheet({ isOpen, onClose, currentTheme, onS
                 <div className="bg-sky-700/50 p-3 rounded-lg">
                   <h3 className="text-sm font-medium text-sky-100 mb-2">How to Play</h3>
                   <ul className="text-xs text-sky-200 space-y-1 list-disc pl-4">
-                    <li>Tap islands to select letters and form words</li>
+                    <li>Slide from island to island to spell a word, and let go to send it</li>
+                    <li>Slide back to take a letter off</li>
+                    <li>Or tap the islands one by one</li>
                     <li>Each letter must be joined to the one before it by a dotted line</li>
                     <li>Double-tap the last island to quickly submit a word</li>
                     <li>{KEYBOARD_HELP}</li>

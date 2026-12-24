@@ -37,7 +37,7 @@ describe("keyboard help", () => {
     await act(async () => {
       await vi.dynamicImportSettled()
     })
-    expect(pageText()).toContain("Follow the dotted lines")
+    expect(pageText()).toContain("Slide along the dotted lines")
     expect(pageText()).toContain(KEYBOARD_HELP)
   })
 
