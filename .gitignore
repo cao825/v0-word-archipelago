@@ -54,3 +54,4 @@ node_modules
 /playwright-report/
 /playwright/.cache/
 /blob-report/
+/play-report/
