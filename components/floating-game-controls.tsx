@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { Play, RotateCcw } from "lucide-react"
+import { Play, RotateCcw, Settings } from "lucide-react"
 import { motion, AnimatePresence } from "framer-motion"
 
 interface FloatingGameControlsProps {
@@ -12,7 +12,12 @@ interface FloatingGameControlsProps {
   gameActive: boolean
 }
 
-export default function FloatingGameControls({ onStartGame, onResetGame, gameActive }: FloatingGameControlsProps) {
+export default function FloatingGameControls({
+  onStartGame,
+  onResetGame,
+  onOpenSettings,
+  gameActive,
+}: FloatingGameControlsProps) {
   const [isExpanded, setIsExpanded] = useState(false)
 
   const handleStartGame = () => {
@@ -80,13 +85,23 @@ export default function FloatingGameControls({ onStartGame, onResetGame, gameAct
             exit={{ opacity: 0, scale: 0.8 }}
             transition={{ duration: 0.15 }}
           >
-            <button
-              onClick={handleStartGame}
-              className="bg-amber-500 hover:bg-amber-600 text-white h-14 w-14 rounded-full shadow-lg flex items-center justify-center"
-              aria-label="Start Game"
-            >
-              <Play size={24} />
-            </button>
+            <div className="flex items-center gap-3">
+              <button
+                onClick={handleStartGame}
+                className="bg-amber-500 hover:bg-amber-600 text-white h-14 w-14 rounded-full shadow-lg flex items-center justify-center"
+                aria-label="Start Game"
+              >
+                <Play size={24} />
+              </button>
+              <button
+                onClick={onOpenSettings}
+                className="bg-slate-800/80 hover:bg-slate-700 border border-slate-700 text-white h-10 w-10 rounded-full shadow-md flex items-center justify-center"
+                title="How to play and settings"
+                aria-label="How to play and settings"
+              >
+                <Settings size={18} />
+              </button>
+            </div>
           </motion.div>
         )}
       </AnimatePresence>
