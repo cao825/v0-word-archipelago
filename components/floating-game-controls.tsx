@@ -1,6 +1,7 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useSyncExternalStore } from "react"
+import { createPortal } from "react-dom"
 import { Play, RotateCcw, Settings } from "lucide-react"
 import { motion, AnimatePresence } from "framer-motion"
 
@@ -12,7 +13,20 @@ interface FloatingGameControlsProps {
   gameActive: boolean
 }
 
-export default function FloatingGameControls({
+// document doesn't exist while the server renders, so the controls wait for the browser.
+const subscribeNothing = () => () => {}
+const inBrowser = () => true
+const onServer = () => false
+
+export default function FloatingGameControls(props: FloatingGameControlsProps) {
+  const mounted = useSyncExternalStore(subscribeNothing, inBrowser, onServer)
+  // Drawn on the page body, outside every box of the board, so no ancestor
+  // (transform, filter, contain...) can make `fixed` mean the board's edge.
+  if (!mounted) return null
+  return createPortal(<FloatingControls {...props} />, document.body)
+}
+
+function FloatingControls({
   onStartGame,
   onResetGame,
   onOpenSettings,
