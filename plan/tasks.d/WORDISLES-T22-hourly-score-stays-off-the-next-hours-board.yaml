@@ -55,6 +55,7 @@
       proof: "unit test: WORDISLES-T22 a score from an hour that has ended is not sent to the next hour's leaderboard"
     - claim: "A score from the current hour's puzzle is still sent to the shared leaderboard."
       proof: "unit test: WORDISLES-T22 a score from the current hour's puzzle is still sent"
+      kind: guard # marked 2026-12-24: unchanged behaviour, it passes on main too
     - claim: "The results pass the round's puzzle id to the score form."
       proof: "grep: leaderboardPuzzleId={puzzleDate} in components/game-over-modal.tsx"
     - claim: "The score form checks the puzzle's hour before it sends."
