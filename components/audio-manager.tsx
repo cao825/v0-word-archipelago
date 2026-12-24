@@ -26,11 +26,33 @@ interface AudioPlayer {
 
 /** Each letter of a word sounds a step higher, on a scale where no two notes clash. */
 const PICK_NOTES = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.51]
+/** The first notes of the scale: a 3-letter word plays one, and each extra letter adds one, up to six. */
+export function scoredWordNotes(length: number): number[] {
+  return PICK_NOTES.slice(0, Math.min(Math.max(length - 2, 1), 6))
+}
+
+/** A word this long ends its rising notes with the combo sound. */
+export function isLongWord(length: number): boolean {
+  return length >= 6
+}
+
+/** The clock ticks as each of the last five seconds begins. */
+export function countdownCue(previous: number, current: number): boolean {
+  return current < previous && current >= 1 && current <= 5
+}
+
+/** G, E, C falling: the sound of the round closing, which no other moment uses. */
+export const ROUND_END_NOTES = [783.99, 659.25, 523.25]
+/** The combo sound, which a long word plays after its rising notes. */
+const COMBO_NOTES = [440, 554.37, 659.25]
+/** The time between the notes of a rising or falling run, in seconds. */
+const NOTE_GAP = 0.1
+
 /** A tick that a hand feels and an ear does not. Phones that can't do it ignore it. */
 const PICK_BUZZ_MS = 8
 
 // Create a Web Audio API based sound generator
-const createWebAudioSound = (type: "success" | "error" | "objective" | "select" | "combo" | "ambient"): AudioPlayer => {
+const createWebAudioSound = (type: "success" | "error" | "objective" | "select" | "combo" | "tick" | "roundEnd" | "ambient"): AudioPlayer => {
   // Only create AudioContext when needed to avoid autoplay restrictions
   let audioCtx: AudioContext | null = null
 
@@ -53,8 +75,12 @@ const createWebAudioSound = (type: "success" | "error" | "objective" | "select" 
     try {
       switch (type) {
         case "success":
-          // High-pitched success sound
-          playTone(ctx, 880, 0.2, 0.5)
+          // Step is the scored word's length: a longer word plays more rising notes
+          {
+            const notes = scoredWordNotes(step)
+            playAscending(ctx, notes, 0.15, 0.3)
+            if (isLongWord(step)) playAscending(ctx, COMBO_NOTES, 0.15, 0.3, notes.length * NOTE_GAP)
+          }
           break
         case "error":
           // Low-pitched error sound
@@ -66,7 +92,15 @@ const createWebAudioSound = (type: "success" | "error" | "objective" | "select" 
           break
         case "combo":
           // Ascending notes for combo
-          playAscending(ctx, [440, 554.37, 659.25], 0.15, 0.3)
+          playAscending(ctx, COMBO_NOTES, 0.15, 0.3)
+          break
+        case "tick":
+          // One short, quiet tick for each of the last five seconds
+          playTone(ctx, 1000, 0.05, 0.05)
+          break
+        case "roundEnd":
+          // Falling notes for the end of the round
+          playAscending(ctx, ROUND_END_NOTES, 0.2, 0.4)
           break
         case "select":
           playTone(ctx, PICK_NOTES[Math.min(step, PICK_NOTES.length) - 1], 0.08, 0.18)
@@ -120,21 +154,22 @@ const createWebAudioSound = (type: "success" | "error" | "objective" | "select" 
   }
 
   // Ascending notes player
-  const playAscending = (ctx: AudioContext, frequencies: number[], volume: number, duration: number) => {
+  const playAscending = (ctx: AudioContext, frequencies: number[], volume: number, duration: number, delay = 0) => {
     frequencies.forEach((freq, i) => {
+      const at = ctx.currentTime + delay + i * NOTE_GAP
       const osc = ctx.createOscillator()
       osc.type = "sine"
-      osc.frequency.setValueAtTime(freq, ctx.currentTime + i * 0.1)
+      osc.frequency.setValueAtTime(freq, at)
 
       const gain = ctx.createGain()
-      gain.gain.setValueAtTime(volume, ctx.currentTime + i * 0.1)
-      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + i * 0.1 + duration)
+      gain.gain.setValueAtTime(volume, at)
+      gain.gain.exponentialRampToValueAtTime(0.0001, at + duration)
 
       osc.connect(gain)
       gain.connect(ctx.destination)
 
-      osc.start(ctx.currentTime + i * 0.1)
-      osc.stop(ctx.currentTime + i * 0.1 + duration)
+      osc.start(at)
+      osc.stop(at + duration)
     })
   }
 
@@ -201,19 +236,31 @@ const createWebAudioSound = (type: "success" | "error" | "objective" | "select" 
 }
 
 export default function AudioManager() {
-  const { successfulSubmission, invalidSubmission, completedObjectives, selectedIslands } = useAppSelector(
-    (state) => state.game,
-  )
+  const {
+    successfulSubmission,
+    invalidSubmission,
+    completedObjectives,
+    selectedIslands,
+    foundWords,
+    timeLeft,
+    gameActive,
+    gameOver,
+  } = useAppSelector((state) => state.game)
   const [audioEnabled, setAudioEnabled] = useState(false)
   const [ambientEnabled, setAmbientEnabled] = useState(false)
   const prevSelectedLength = useRef(0)
   const prevCompletedObjectives = useRef<string[]>([])
+  const prevFoundCount = useRef(foundWords.length)
+  const prevTimeLeft = useRef(timeLeft)
+  const prevGameActive = useRef(gameActive)
 
   // Audio players
   const successSoundRef = useRef<AudioPlayer | null>(null)
   const errorSoundRef = useRef<AudioPlayer | null>(null)
   const objectiveSoundRef = useRef<AudioPlayer | null>(null)
   const comboSoundRef = useRef<AudioPlayer | null>(null)
+  const tickSoundRef = useRef<AudioPlayer | null>(null)
+  const roundEndSoundRef = useRef<AudioPlayer | null>(null)
   const selectSoundRef = useRef<AudioPlayer | null>(null)
   const ambientSoundRef = useRef<AudioPlayer | null>(null)
 
@@ -239,6 +286,8 @@ export default function AudioManager() {
       errorSoundRef.current = createWebAudioSound("error")
       objectiveSoundRef.current = createWebAudioSound("objective")
       comboSoundRef.current = createWebAudioSound("combo")
+      tickSoundRef.current = createWebAudioSound("tick")
+      roundEndSoundRef.current = createWebAudioSound("roundEnd")
       selectSoundRef.current = createWebAudioSound("select")
       ambientSoundRef.current = createWebAudioSound("ambient")
     }
@@ -274,18 +323,46 @@ export default function AudioManager() {
     }
   }, [audioEnabled, ambientEnabled])
 
-  // Play sounds based on game state
+  // A scored word sounds as big as it is long. A round restored from a save adds many words at once: no sound.
   useEffect(() => {
-    if (!audioEnabled) return
+    const grewByOne = foundWords.length === prevFoundCount.current + 1
+    prevFoundCount.current = foundWords.length
+    if (!audioEnabled || !grewByOne || !successfulSubmission || !successSoundRef.current) return
 
-    if (successfulSubmission && successSoundRef.current) {
-      try {
-        successSoundRef.current.play().catch((err) => console.warn("Error playing success sound:", err))
-      } catch (error) {
-        console.warn("Error playing success sound:", error)
-      }
+    try {
+      successSoundRef.current
+        .play(foundWords[foundWords.length - 1].length)
+        .catch((err) => console.warn("Error playing success sound:", err))
+    } catch (error) {
+      console.warn("Error playing success sound:", error)
     }
-  }, [successfulSubmission, audioEnabled])
+  }, [foundWords, successfulSubmission, audioEnabled])
+
+  // The clock ticks for each of the last five seconds
+  useEffect(() => {
+    const cue = gameActive && countdownCue(prevTimeLeft.current, timeLeft)
+    prevTimeLeft.current = timeLeft
+    if (!audioEnabled || !cue || !tickSoundRef.current) return
+
+    try {
+      tickSoundRef.current.play().catch((err) => console.warn("Error playing tick sound:", err))
+    } catch (error) {
+      console.warn("Error playing tick sound:", error)
+    }
+  }, [timeLeft, gameActive, audioEnabled])
+
+  // The round closing has its own sound; a page opened on a finished round never saw it running
+  useEffect(() => {
+    const ended = prevGameActive.current && !gameActive && gameOver
+    prevGameActive.current = gameActive
+    if (!audioEnabled || !ended || !roundEndSoundRef.current) return
+
+    try {
+      roundEndSoundRef.current.play().catch((err) => console.warn("Error playing round end sound:", err))
+    } catch (error) {
+      console.warn("Error playing round end sound:", error)
+    }
+  }, [gameActive, gameOver, audioEnabled])
 
   useEffect(() => {
     if (!audioEnabled) return
