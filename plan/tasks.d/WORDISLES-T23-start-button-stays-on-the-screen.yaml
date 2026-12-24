@@ -1,0 +1,72 @@
+- id: WORDISLES-T23
+  title: "start screen: the Start button stays at the bottom of the screen on a computer, not below the board"
+  repo: v0-word-archipelago
+  type: implement
+  status: queued
+  attempts: 0
+  origin: architect
+  verify: auto
+  priority: 1
+  risk: medium
+  files:
+    - components/floating-game-controls.tsx
+    - __tests__/startButtonOnScreen.test.tsx
+  design: |
+    components/floating-game-controls.tsx draws the Start button (aria-label "Start Game") and the "How to play and
+    settings" button in a div with "fixed bottom-6 left-1/2 -translate-x-1/2 z-40", and the during-round reset button in
+    "fixed bottom-4 right-4 z-40". game-board.tsx renders it inside its own boxes (the flex-col div that holds the whole
+    board), and its comments say the button is meant to sit at the bottom of the screen, over the board, with an h-20
+    spacer so the board can be scrolled clear of it. A `fixed` box sits at the bottom of the screen only when no
+    ancestor becomes its frame (a transform, filter, perspective, contain or will-change on an ancestor does that).
+    app/globals.css already dropped will-change from .transition-all for this very symptom (pinned by
+    __tests__/screenPinnedControls.test.ts), yet the pictures of the play at bbf3ee9 still show the button at the
+    board's lower edge, not the screen's. Moving the controls out of the board's boxes removes every ancestor that can
+    frame them, whichever one does it, so this task does not depend on finding that one box.
+    1. components/floating-game-controls.tsx renders what it renders today through createPortal(<…>, document.body)
+       from react-dom, for both branches (before the round, and the reset button during it). document does not exist
+       while the server renders, so the component renders null until it runs in the browser: read that with
+       useSyncExternalStore(() => () => {}, () => true, () => false) rather than a setState in an effect. Every class,
+       label, title, icon, position and handler stays exactly as it is; nothing is moved, restyled or renamed.
+    2. __tests__/startButtonOnScreen.test.tsx mounts <Provider store={store}><GameBoard /></Provider> with
+       island-map mocked and vi.dynamicImportSettled awaited, as __tests__/noReplay.test.tsx does, using the helpers
+       from __tests__/mount.ts. Test "WORDISLES-T23 the Start button is pinned to the screen, outside every box of the
+       board": the element with aria-label "Start Game" is found; its closest ancestor with the class "fixed" has
+       document.body as its parentElement; and the div that mount() created for GameBoard does not contain it.
+    Do not change components/game-board.tsx, app/globals.css, __tests__/screenPinnedControls.test.ts,
+    components/leaderboard-button.tsx, the timer, any reducer, the scoring or the look of any control.
+    INVARIANT start-starts-round: the Start Game button still starts a round, and the reset button is still offered only on a random board.
+  acceptance:
+    - claim: "On a computer screen the Start button sits at the bottom of the screen, outside the board's boxes, so a new player sees it without scrolling."
+      proof: "unit test: WORDISLES-T23 the Start button is pinned to the screen, outside every box of the board"
+    - claim: "The controls render through a portal on the page body."
+      proof: "grep: createPortal( in components/floating-game-controls.tsx"
+    - claim: "invariant:start-starts-round the Start Game button still starts a round, and the reset button is still offered only on a random board."
+      kind: guard
+      proof: "unit test: offers no reset during the daily round or an hourly one, but does on a random board"
+  rationale: |
+    note-61678f35c42b70be (play of 2026-12-24 at commit bbf3ee9de, folder play-17789190387/).
+    What I saw: in computer-keyboard-only-1-start-screen.jpg, computer-mouse-1-start-screen.jpg and both
+    *-7-coming-back-after-a-reload.jpg pictures (1280x800, the last taken 1.5 s after the reload), the start screen
+    shows the title, the puzzle tabs, the countdown, the instructions and a letterless board that runs past the bottom
+    edge; the trophy button shows at the bottom right, and there is no Start button anywhere in the frame. In
+    phone-touch-1-start-screen.jpg and phone-touch-7 (390x844) the Start button and the settings button sit at about
+    y=661, on the board's lower edge, while the screen runs to 844.
+    What I conclude: the Start button is placed against the bottom of a box of the board, not of the screen, so on an
+    800-pixel-high computer screen it lies below the fold. A new player on a laptop sees a blank board, is told the
+    letters appear "when you start", and has no Start button in view. The fleet's players found it only because
+    Playwright scrolls a button into view before pressing it (e2e/play/word-isles.play.ts), which a person does not.
+    Roadmap goal 3, "Learned in the first round" (decided): a new player scores a word without help.
+    Source: https://github.com/craigoley/v0-word-archipelago/blob/HEAD/plan/roadmap.md
+    Settled by lookup: is this already filed or decided? -> no task in plan/tasks.d/ (T1 to T22) or plan/tasks.yaml
+      (empty) places the Start button; WORDISLES-T15 (merged) only added the settings button beside it. An earlier fix
+      without a task removed will-change from .transition-all (app/globals.css, __tests__/screenPinnedControls.test.ts),
+      and the pictures at bbf3ee9 still show the fault, so this does not repeat it.
+    Settled by lookup: is the button meant to be pinned to the screen? -> yes; game-board.tsx says "Room to scroll the
+      board clear of the buttons pinned to the bottom of the screen", and globals.css says the button would otherwise
+      "sit at the bottom of the board instead of the bottom of the screen".
+    Settled by lookup: is this only a program's fault? -> no; a 1280x800 window is a common laptop size and a person
+      gets no scroll-into-view.
+    Settled by lookup: is a guard for the Start button already in main? -> yes; "offers no reset during the daily round
+      or an hourly one, but does on a random board" (__tests__/dailyOnce.test.tsx) presses Start in each mode.
+    Settled by lookup: does it change the look, rules or scoring, or fall under "Not now"? -> no; every class and
+      position stays, only the DOM parent changes.
