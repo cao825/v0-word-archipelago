@@ -1,4 +1,6 @@
 - id: WORDISLES-T13
+  risk: high  # Rule 19 span: widened to gameslice, island-map by a scope amendment for #211
+  band_meaning: span
   title: "first load: the board shakes and pulses with the animation library the page already loads, and stays still for less motion"
   repo: v0-word-archipelago
   type: implement
@@ -10,6 +12,7 @@
   files:
     - components/island-map.tsx
     - __tests__/boardMotion.test.tsx
+    - "lib/slices/gameSlice.ts"
   design: |
     components/island-map.tsx is the only file that imports @react-spring/web. It uses it for two small effects: the
     board shakes after a refused word (useSpring x, a damped sine in shakeTransform) and pulses to scale 1.02 after a
