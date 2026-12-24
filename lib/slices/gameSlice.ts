@@ -102,7 +102,7 @@ const TOO_SHORT_MESSAGE = `Words must be at least ${MIN_WORD_LENGTH} letters lon
 const createPuzzle = (timestamp: string): { islands: Island[]; objectives: Objective[] } => {
   const seed = seedRandom(timestamp)
   const islands = generateIslands(seed)
-  return { islands, objectives: generateObjectives(seed, islands) }
+  return { islands, objectives: generateObjectives(seed, islands, timestamp) }
 }
 
 const hourlyTimestamp = currentPuzzleId("hourly")
