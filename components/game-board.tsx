@@ -18,7 +18,6 @@ import {
   openRandomPuzzle,
   type GameTheme,
   resetInvalidSubmission,
-  hidePointsAnimation,
 } from "@/lib/slices/gameSlice"
 import { useGameTimer } from "@/lib/hooks/use-game-timer"
 import { usePuzzleChecker } from "@/lib/hooks/use-puzzle-checker"
@@ -38,6 +37,7 @@ import {
   GAME_DURATION_SECONDS,
   ISLAND_SELECTED_MESSAGE,
   MIN_WORD_LENGTH,
+  OBJECTIVE_COMPLETION_BONUS,
 } from "@/lib/constants"
 import { Activity } from "react"
 
@@ -46,10 +46,8 @@ import IslandMap from "./island-map"
 import ObjectivesList from "./objectives-list"
 import FoundWordsList from "./found-words-list"
 import WordControls from "./word-controls"
-import NoticeStack from "./notice-stack"
-import LiveWordDisplay from "./live-word-display"
+import LiveWordDisplay, { type RoundNews } from "./live-word-display"
 import AudioManager from "./audio-manager"
-import PointsAnimation from "./points-animation"
 import NextPuzzleCountdown from "./next-puzzle-countdown"
 import PastDaysList from "./past-days-list"
 import { RoundGoals, RoundWords } from "./round-progress"
@@ -57,11 +55,8 @@ import PuzzleModePicker from "./puzzle-mode-picker"
 import CompactTopBar from "./compact-top-bar"
 import FloatingGameControls from "./floating-game-controls"
 import ModalOverlay from "./modal-overlay"
-import WordFoundToast from "./word-found-toast"
 import GameNotification from "./game-notification"
-import ObjectiveCompleteNotification from "./objective-complete-notification"
 import ShareResults from "./share-results"
-import MiniAchievement from "./mini-achievement"
 import LeaderboardButton from "./leaderboard-button"
 import { IslandFeedback } from "./island-feedback"
 
@@ -107,52 +102,52 @@ export default function GameBoard() {
   const [showObjectivesModal, setShowObjectivesModal] = useState(false)
   const [showFoundWordsModal, setShowFoundWordsModal] = useState(false)
   const [showShareModal, setShowShareModal] = useState(false)
-  const [wordFoundToast, setWordFoundToast] = useState({ word: "", points: 0, visible: false })
+  // What the last scored word earned, told in the word line until the next letter is picked
+  const [news, setNews] = useState<RoundNews | null>(null)
   const [showGameNotification, setShowGameNotification] = useState(false)
-  const [miniAchievement, setMiniAchievement] = useState({ title: "", visible: false })
   const [invalidIslandClick, setInvalidIslandClick] = useState(false)
   const [invalidClickPosition, setInvalidClickPosition] = useState({ x: 0, y: 0 })
   const [round, setRound] = useState(0)
   const [showPastDays, setShowPastDays] = useState(false)
   const [pickerNotice, setPickerNotice] = useState("")
-  const [allObjectivesNotificationShown, setAllObjectivesNotificationShown] = useState(false)
 
   // Refs
   const gameAreaRef = useRef<HTMLDivElement>(null)
-  const lastFoundWordRef = useRef<string>("")
   const lastScoreRef = useRef<number>(0)
   // Whether the page went back to a round when it opened, and the puzzle that the start screen's finished notice is for
   const openedRoundRef = useRef(false)
   const finishedNoticeForRef = useRef<string | null>(null)
   const currentWordRef = useRef<string>("")
   const prevCompletedObjectivesCountRef = useRef<number>(0)
-
-  const onShowWordFoundToast = useEffectEvent((word: string, points: number) => {
-    setWordFoundToast({
-      word: word.toUpperCase(),
-      points,
-      visible: true,
-    })
-    lastFoundWordRef.current = word
-    lastScoreRef.current = score
-  })
+  const prevFoundCountRef = useRef<number>(0)
 
   const onResetInvalidSubmission = useEffectEvent(() => {
     dispatch(resetInvalidSubmission())
   })
 
-  const onShowMiniAchievement = useEffectEvent((title: string) => {
-    setMiniAchievement({ title, visible: true })
-  })
+  const completedObjectivesCount = completedObjectives.length
 
-  // Show toast when a new word is found
+  // Tell what a scored word earned. Goals are counted from the rise in completed goals, as the
+  // reducer pays their bonus for exactly those; the notification's count stays after its word.
   useEffect(() => {
-    if (successfulSubmission && foundWords.length > 0) {
-      const newWord = currentWordRef.current || foundWords[foundWords.length - 1]
-      const pointsEarned = pointsAnimation.points > 0 ? pointsAnimation.points : score - lastScoreRef.current
-      onShowWordFoundToast(newWord, pointsEarned)
+    const scored = successfulSubmission && foundWords.length === prevFoundCountRef.current + 1
+    if (scored) {
+      const word = foundWords[foundWords.length - 1]
+      const points = pointsAnimation.points > 0 ? pointsAnimation.points : score - lastScoreRef.current
+      const goals = completedObjectivesCount - prevCompletedObjectivesCountRef.current
+      const notes: string[] = []
+      if (goals > 0) notes.push(`${goals > 1 ? "Goals reached" : "Goal reached"} +${goals * OBJECTIVE_COMPLETION_BONUS}`)
+      if (goals > 0 && completedObjectivesCount === objectives.length) notes.push("All goals done!")
+      if (word.length >= BONUS_WORD_MIN_LENGTH) notes.push(`${word.length}-letter word!`)
+      if (comboCount >= COMBO_BONUS_THRESHOLD) notes.push(`${comboCount}x combo!`)
+      if (foundWords.length === 1) notes.push("First word!")
+      // Reacts to the `successfulSubmission` Redux flag, gated on the found words having grown by one: once per scored word
+      setNews({ word: word.toUpperCase(), points, notes: notes.slice(0, 2) })
+      lastScoreRef.current = score
     }
-  }, [successfulSubmission, foundWords, score, pointsAnimation.points])
+    prevFoundCountRef.current = foundWords.length
+    prevCompletedObjectivesCountRef.current = completedObjectivesCount
+  }, [successfulSubmission, foundWords, score, pointsAnimation.points, completedObjectivesCount, objectives.length, comboCount])
 
   // Handle invalid submission feedback
   useEffect(() => {
@@ -164,10 +159,6 @@ export default function GameBoard() {
       return () => clearTimeout(timer)
     }
   }, [invalidSubmission, duplicateSubmission])
-
-  const handlePointsAnimationComplete = () => {
-    dispatch(hidePointsAnimation())
-  }
 
   // A swipe can end before the next render, so it says which islands it picked
   const handleSubmitWord = (path: string[] = selectedIslands) => {
@@ -205,6 +196,8 @@ export default function GameBoard() {
     if (gameActive) {
       // The next pick ends a refusal, or its message would be shown as the reason
       dispatch(resetInvalidSubmission())
+      // The news is about the word before; a refusal that follows must not bring it back
+      setNews(null)
       dispatch(selectIsland(id))
     }
   }
@@ -228,6 +221,7 @@ export default function GameBoard() {
     setRound((previous) => previous + 1)
     openedRoundRef.current = true
     lastScoreRef.current = saved.score
+    setNews(null)
     prevCompletedObjectivesCountRef.current = saved.completedObjectives.length
   }
 
@@ -293,27 +287,24 @@ export default function GameBoard() {
     if (puzzleMode === "hourly") noteRoundStart(currentPuzzleId("hourly"))
     setRound((previous) => previous + 1)
     lastScoreRef.current = 0
-    lastFoundWordRef.current = ""
     currentWordRef.current = ""
-    setAllObjectivesNotificationShown(false)
+    setNews(null)
     prevCompletedObjectivesCountRef.current = 0
   }
 
   const handleResetGame = () => {
     dispatch(resetGame())
     lastScoreRef.current = 0
-    lastFoundWordRef.current = ""
     currentWordRef.current = ""
-    setAllObjectivesNotificationShown(false)
+    setNews(null)
     prevCompletedObjectivesCountRef.current = 0
   }
 
   const handleResetGameAfterReview = () => {
     dispatch(resetGameAfterReview())
     lastScoreRef.current = 0
-    lastFoundWordRef.current = ""
     currentWordRef.current = ""
-    setAllObjectivesNotificationShown(false)
+    setNews(null)
     prevCompletedObjectivesCountRef.current = 0
   }
 
@@ -360,10 +351,6 @@ export default function GameBoard() {
     setShowShareModal(true)
   }
 
-  const handleCloseWordFoundToast = () => {
-    setWordFoundToast((prev) => ({ ...prev, visible: false }))
-  }
-
   // A stray tap must not start a puzzle that can be played only once
   const handleIdleTap = () => {
     setShowGameNotification(!gameOver)
@@ -371,10 +358,6 @@ export default function GameBoard() {
 
   const handleCloseGameNotification = () => {
     setShowGameNotification(false)
-  }
-
-  const handleCloseMiniAchievement = () => {
-    setMiniAchievement((prev) => ({ ...prev, visible: false }))
   }
 
   const currentWord = selectedIslands
@@ -389,47 +372,6 @@ export default function GameBoard() {
   }, [currentWord])
 
   const isWordValid = currentWord.length >= 2 && !foundWords.includes(currentWord.toLowerCase())
-
-  const completedObjectivesCount = completedObjectives.length
-
-  // Achievement tracking
-  useEffect(() => {
-    if (successfulSubmission && currentWordRef.current) {
-      const newWord = currentWordRef.current
-
-      if (foundWords.length === 1) {
-        // eslint-disable-next-line react-hooks/set-state-in-effect -- Fires a transient achievement toast in reaction to the `successfulSubmission` Redux flag (an event, not derived state); gated by the flag so it runs once per submission.
-        onShowMiniAchievement("First Word Found!")
-      }
-
-      if (newWord.length >= BONUS_WORD_MIN_LENGTH) {
-        onShowMiniAchievement(`${newWord.length}-Letter Word!`)
-      }
-
-      if (comboCount >= COMBO_BONUS_THRESHOLD) {
-        onShowMiniAchievement(`${comboCount}x Combo!`)
-      }
-    }
-
-    if (
-      completedObjectivesCount > 0 &&
-      completedObjectivesCount === objectives.length &&
-      !allObjectivesNotificationShown &&
-      prevCompletedObjectivesCountRef.current !== completedObjectivesCount
-    ) {
-      onShowMiniAchievement("All Objectives Completed!")
-      setAllObjectivesNotificationShown(true)
-    }
-
-    prevCompletedObjectivesCountRef.current = completedObjectivesCount
-  }, [
-    successfulSubmission,
-    foundWords,
-    comboCount,
-    objectives,
-    completedObjectivesCount,
-    allObjectivesNotificationShown,
-  ])
 
   // Game over is fully derived from game state — no effect/state needed.
   const showGameOver = !gameActive && timeLeft === 0
@@ -446,17 +388,6 @@ export default function GameBoard() {
       setInvalidIslandClick(false)
     }, 1000)
   }
-
-  const getHighestMultiplier = () => {
-    if (!selectedIslands.length) return 1
-
-    return selectedIslands
-      .map((id) => islands.find((island) => island.id === id))
-      .filter(Boolean)
-      .reduce((max, island) => Math.max(max, island?.multiplier || 1), 1)
-  }
-
-  const highestMultiplier = getHighestMultiplier()
 
   // The letters appear when the clock starts, so nobody can study a board for free
   const shownIslands = useMemo(
@@ -476,30 +407,6 @@ export default function GameBoard() {
           />
         </Activity>
 
-        {/* News about the last word makes way as soon as the next one begins */}
-        <div className={`transition-opacity duration-150 ${currentWord ? "opacity-0" : ""}`}>
-          <PointsAnimation
-            points={pointsAnimation.points}
-            isVisible={pointsAnimation.isVisible}
-            onComplete={handlePointsAnimationComplete}
-          />
-          <NoticeStack>
-            <WordFoundToast
-              word={wordFoundToast.word}
-              points={wordFoundToast.points}
-              isVisible={wordFoundToast.visible}
-              onClose={handleCloseWordFoundToast}
-              comboCount={comboCount}
-              multiplier={highestMultiplier}
-            />
-            <MiniAchievement
-              title={miniAchievement.title}
-              isVisible={miniAchievement.visible}
-              onClose={handleCloseMiniAchievement}
-            />
-            <ObjectiveCompleteNotification />
-          </NoticeStack>
-        </div>
         <LeaderboardButton isVisible={!gameActive} />
 
         {gameActive && (
@@ -529,6 +436,7 @@ export default function GameBoard() {
             invalidSubmission={invalidSubmission}
             duplicateSubmission={duplicateSubmission}
             message={message}
+            news={gameActive ? news : null}
           />
         )}
 
