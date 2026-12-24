@@ -1,0 +1,83 @@
+- id: WORDISLES-T27
+  title: "clock: the clock and the time bar turn amber under 30 seconds and red under 10, for every player"
+  repo: v0-word-archipelago
+  type: implement
+  status: queued
+  attempts: 0
+  origin: architect
+  verify: auto
+  priority: 1
+  risk: low
+  files:
+    - components/compact-top-bar.tsx
+    - __tests__/lastSeconds.test.tsx
+  design: |
+    components/compact-top-bar.tsx shows the clock as role="timer" with a span "text-white text-base font-medium
+    tabular-nums tracking-tight", and below it a framer-motion time bar whose width shrinks with timePercentage and
+    whose colour is fixed by theme (e.g. "bg-gradient-to-r from-sky-400 to-indigo-400"). Nothing on screen changes
+    as time runs low. Only the sr-only live region from WORDISLES-T20 (timeWarning, at 60, 30 and 10 seconds) marks it.
+    1. compact-top-bar.tsx exports one pure helper, clockTone(seconds: number): "calm" | "low" | "final". It returns
+       "final" when seconds < 10, "low" when seconds < 30, and "calm" otherwise. These are the same thresholds
+       timeWarning speaks.
+    2. The role="timer" element carries data-tone={clockTone(timeLeft)}. The clock's text is text-white when calm (as
+       today), text-amber-300 when low, and text-red-400 when final. When final, the clock text is a motion.span that
+       pulses its scale (1 to 1.15 and back) once a second. Scale is a movement, so the MotionConfig
+       reducedMotion="user" in components/providers.tsx drops it for players who ask for less motion, and they still
+       see the red.
+    3. While gameActive, the time bar keeps its theme colour when calm, becomes "bg-amber-400" when low and
+       "bg-red-500" when final. Its width animation does not change.
+    4. __tests__/lastSeconds.test.tsx mounts CompactTopBar inside a Provider with a fresh store, as
+       __tests__/timeWarning.test.tsx does. Titles:
+       - "WORDISLES-T27 clockTone turns low under 30 seconds and final under 10" (90, 30, 29, 10, 9 and 0 seconds)
+       - "WORDISLES-T27 the clock and the time bar turn red in the last ten seconds" (timeLeft 9, gameActive true:
+         data-tone "final", the clock text has text-red-400, an element has bg-red-500)
+       - "WORDISLES-T27 a player who asks for less motion still sees the clock turn red" (wrapped in
+         <MotionConfig reducedMotion="always">, timeLeft 9: the clock text still has text-red-400)
+       - "WORDISLES-T27 the clock stays white with more than 30 seconds left" (timeLeft 90: data-tone "calm", the clock
+         text has text-white, no element has bg-red-500 or bg-amber-400)
+    Do not change the time shown, its format, the sr-only warning, the timer hook (lib/hooks/use-game-timer.ts),
+    lib/slices/gameSlice.ts (open PR #241), components/audio-manager.tsx (WORDISLES-T26), components/game-board.tsx,
+    the round's length or the scoring.
+    INVARIANT calm-clock-unchanged: with 30 seconds or more left, the clock and the time bar look as they do today.
+    INVARIANT time-warning-spoken: the screen reader warning is still said in its polite live region.
+  acceptance:
+    - claim: "The clock's tone turns low under 30 seconds and final under 10."
+      proof: "unit test: WORDISLES-T27 clockTone turns low under 30 seconds and final under 10"
+    - claim: "In the last ten seconds the player sees the clock and the time bar turn red."
+      proof: "unit test: WORDISLES-T27 the clock and the time bar turn red in the last ten seconds"
+    - claim: "A player who asks for less motion, or plays without sound, still sees the red clock."
+      proof: "unit test: WORDISLES-T27 a player who asks for less motion still sees the clock turn red"
+    - claim: "The top bar picks the clock's look from the shared helper."
+      proof: "grep: clockTone(timeLeft) in components/compact-top-bar.tsx"
+    - claim: "invariant:calm-clock-unchanged with 30 seconds or more left, the clock and the time bar look as they do today."
+      kind: guard
+      proof: "unit test: WORDISLES-T27 the clock stays white with more than 30 seconds left"
+    - claim: "invariant:time-warning-spoken the screen reader warning is still said in its polite live region."
+      kind: guard
+      proof: "unit test: WORDISLES-T20 the top bar says the time warning in a polite live region"
+  rationale: |
+    Roadmap goal 6, "Every moment feels like something" (decided): "the last seconds ... have their own look and
+    sound", and "Players who asked for less motion or no sound still see everything that happened." Goals 1 to 5 are
+    reached (WORDISLES-T1 to T24, merged), and pull request 232, which goal 6 waited for, is merged, so goal 6 is the
+    earliest goal with work left.
+    Source: https://github.com/craigoley/v0-word-archipelago/blob/HEAD/plan/roadmap.md
+    What the user notices: under 30 seconds the clock and the time bar turn amber, and under 10 they turn red and the
+    clock pulses, so a player in the middle of a word sees at a glance that time is nearly up and can submit the word
+    in hand. A player with sound off sees the warning the WORDISLES-T26 ticks give by ear; a player who asked for less
+    motion sees the colour without the pulse. Today the clock stays white until the results open.
+    Settled by lookup: is this already filed or decided? -> no; WORDISLES-T20 (merged) added only a hidden spoken
+      warning to compact-top-bar.tsx; no other shard in plan/tasks.d/ (T1 to T26) changes the clock's look, and
+      plan/tasks.yaml holds no WORDISLES task.
+    Settled by lookup: does the clock change look when time is low today? -> no; the timer span is always text-white
+      and the bar's colour is fixed by theme
+      (https://raw.githubusercontent.com/craigoley/v0-word-archipelago/HEAD/components/compact-top-bar.tsx).
+    Settled by lookup: is pull request 232 live? -> yes; merged 2026-12-24
+      (https://github.com/craigoley/v0-word-archipelago/pull/232), and game-board.tsx still renders CompactTopBar.
+    Settled by lookup: is a guard for the spoken warning in main? -> yes; "WORDISLES-T20 the top bar says the time
+      warning in a polite live region" (__tests__/timeWarning.test.tsx).
+    Settled by lookup: does reduced motion reach framer-motion here? -> yes; components/providers.tsx sets MotionConfig
+      reducedMotion="user" (see WORDISLES-T13).
+    Settled by lookup: is this out of scope under "Not now"? -> no; it changes neither scoring nor saved progress nor
+      the round's length.
+    Edits different files from open PR #241 and from WORDISLES-T26 (audio-manager.tsx), so they can be built at the
+    same time.

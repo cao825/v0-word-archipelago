@@ -1,0 +1,89 @@
+- id: WORDISLES-T26
+  title: "sound: a longer word sounds bigger, the last five seconds tick and the end of the round has its own sound"
+  repo: v0-word-archipelago
+  type: implement
+  status: queued
+  attempts: 0
+  origin: architect
+  verify: auto
+  priority: 1
+  risk: medium
+  files:
+    - components/audio-manager.tsx
+    - __tests__/roundSounds.test.tsx
+  design: |
+    components/audio-manager.tsx makes every sound in code with the Web Audio API (playTone, playAscending, PICK_NOTES)
+    and stays silent until the player's first click turns sound on (useState(false), unlocked on a document click).
+    Today a scored word plays one fixed tone (playTone(ctx, 880, 0.2, 0.5)) whatever its length; the "combo" sound is
+    defined but nothing ever plays it; the component reads no timer state, so the last seconds and the end of the
+    round make no sound at all. It also keys the scored-word sound on successfulSubmission, a boolean that submitWord
+    clears and sets again in the same call, so two scored words in a row can leave it unchanged.
+    1. audio-manager.tsx exports three pure helpers and one constant:
+       a. scoredWordNotes(length: number): number[] returns the first Math.min(Math.max(length - 2, 1), 6) notes of
+          PICK_NOTES, so a 3-letter word plays one rising note and each extra letter adds one, up to six.
+       b. isLongWord(length: number): boolean is true for 6 or more letters.
+       c. countdownCue(previous: number, current: number): boolean is true when current < previous and
+          1 <= current <= 5.
+       d. ROUND_END_NOTES = [783.99, 659.25, 523.25] (G, E, C falling), a sound no other moment uses.
+    2. The scored-word sound plays when foundWords.length grows by exactly one while successfulSubmission is true:
+       playAscending over scoredWordNotes(the new word's length), and for isLongWord the existing combo chord after
+       it. A restored round (foundWords jumping by more than one) plays nothing.
+    3. While gameActive, each change of timeLeft for which countdownCue(previous, current) is true plays one short,
+       quiet tick (a single playTone, under 0.1 s), so the player hears 5, 4, 3, 2, 1.
+    4. When gameActive goes from true to false with gameOver true, ROUND_END_NOTES play once, falling. Opening the page
+       on a round that was already finished plays nothing, because gameActive was never true there.
+    5. Every new sound goes through the same enabled check as today's sounds: nothing plays before sound is on.
+       The select, error, objective and ambient sounds and the pick buzz stay as they are.
+    6. __tests__/roundSounds.test.tsx (Vitest) tests the helpers directly, and mounts <AudioManager /> inside a
+       Provider with a fresh store (as __tests__/timeWarning.test.tsx does) with a stub window.AudioContext that
+       records each oscillator's frequency. It drives a random board with the game's own actions (startGame,
+       tickTimer, as __tests__/gameSlice.test.ts does). Titles:
+       - "WORDISLES-T26 a longer word plays more rising notes than a shorter one"
+       - "WORDISLES-T26 the clock ticks once a second for the last five seconds"
+       - "WORDISLES-T26 the end of a round plays its own sound once" (after a document click, ticking a random round
+         to 0 records the ROUND_END_NOTES frequencies exactly once)
+       - "WORDISLES-T26 no sound plays before the player turns sound on" (the same round with no click records no
+         oscillator)
+    Do not change lib/slices/gameSlice.ts (open PR #241, WORDISLES-T25), components/compact-top-bar.tsx
+    (WORDISLES-T27), the timer hook, the scoring, the round's length, any saved data or package.json. Load no audio
+    file; every sound stays made in code.
+    INVARIANT silent-until-enabled: no sound plays until the player turns sound on, as today.
+  acceptance:
+    - claim: "A longer scored word plays more rising notes than a shorter one, so it sounds bigger."
+      proof: "unit test: WORDISLES-T26 a longer word plays more rising notes than a shorter one"
+    - claim: "The player hears a tick for each of the last five seconds."
+      proof: "unit test: WORDISLES-T26 the clock ticks once a second for the last five seconds"
+    - claim: "The end of a round plays its own falling sound, once."
+      proof: "unit test: WORDISLES-T26 the end of a round plays its own sound once"
+    - claim: "The scored-word sound is built from the word's length."
+      proof: "grep: scoredWordNotes( in components/audio-manager.tsx"
+    - claim: "invariant:silent-until-enabled no sound plays until the player turns sound on, as today."
+      kind: guard
+      proof: "unit test: WORDISLES-T26 no sound plays before the player turns sound on"
+  rationale: |
+    Roadmap goal 6, "Every moment feels like something" (decided): "A scored word, a long word, a goal reached, the
+    last seconds and the end of the round each have their own look and sound, and a longer word feels bigger than a
+    short one." Goals 1 to 5 are reached (WORDISLES-T1 to T24, merged). Goal 6 waited for pull request 232, which is now
+    merged, so it is the earliest goal with work left.
+    Source: https://github.com/craigoley/v0-word-archipelago/blob/HEAD/plan/roadmap.md
+    What the user notices: with sound on, a 3-letter word plays a short rising note and a 7-letter word a longer run
+    that ends in a chord; the last five seconds tick; the round closes with a falling three-note sound. Today every
+    word sounds the same and the clock runs out in silence.
+    Settled by lookup: is this already filed or decided? -> no; no shard in plan/tasks.d/ (WORDISLES-T1 to T25) edits
+      components/audio-manager.tsx, and plan/tasks.yaml holds no WORDISLES task. DECISIONS.md and LEARNINGS.md say
+      nothing about Word Isles sound.
+    Settled by lookup: is pull request 232 live? -> yes; "feat: spell a word with one swipe on a redrawn board" was
+      merged on 2026-12-24 (https://github.com/craigoley/v0-word-archipelago/pull/232).
+    Settled by lookup: which moments have a sound today? -> a pick (rising PICK_NOTES), a refused word, a goal reached
+      and one fixed success tone (playTone(ctx, 880, ...)); the combo sound is defined but never played, and
+      audio-manager.tsx reads no timeLeft, gameActive or gameOver
+      (https://raw.githubusercontent.com/craigoley/v0-word-archipelago/HEAD/components/audio-manager.tsx).
+    Settled by lookup: how does the round end in state? -> tickTimer lowers timeLeft and calls endRound at 0, which
+      sets gameActive false and gameOver true (lib/slices/gameSlice.ts); submitWord pushes each scored word to
+      foundWords.
+    Settled by lookup: do players who turned sound off lose anything? -> no; the matching looks are the clock in
+      WORDISLES-T27, the results that open at the end, and the "+points" toast for a scored word.
+    Settled by lookup: is this out of scope under "Not now"? -> no; it changes neither scoring nor saved progress and
+      adds no service or file to download.
+    Edits different files from open PR #241 (objectiveGenerator.ts, gameSlice.ts) and from WORDISLES-T27
+    (compact-top-bar.tsx), so they can be built at the same time.
