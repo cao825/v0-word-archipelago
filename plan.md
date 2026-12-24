@@ -195,7 +195,7 @@ check-author step) to the App's actual login.
 - **`plan: lighthouse-ci`** — `lighthouse.yml` (low priority).
 - **`plan: nvmrc`** — add `.nvmrc` (22) to match `engines` + the fleet (trivial).
 - **OUT-OF-REPO — `plan: pr-pipeline-enroll`** — add `cao825/v0-word-archipelago` to
-  the `REPOS` array in `/Users/craigoleyagent/Scripts/pr-pipeline.sh` (operator
+  the `REPOS` array in `~/Scripts/pr-pipeline.sh` (operator
   action; the array is `craigoley`-owned).
 
 ---

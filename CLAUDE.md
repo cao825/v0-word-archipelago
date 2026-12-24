@@ -48,6 +48,14 @@ Part of the OleyArcade fleet — but a DOM/Redux web app, not a Three.js game (s
   (e.g. don't weaken a test to hide a real bug, or mock around a real defect).
 - A change isn't done until tsc + test + lint are all green.
 
+## Playing the game
+
+`pnpm play` plays whole rounds in a real browser (touch, mouse, keyboard) and writes what it saw to
+`play-report/`: `report.json` and pictures. It takes about two and a half minutes. Run it when a change touches
+how a round looks or plays, and look at the pictures. `play.yml` runs the same on GitHub for every change to the
+game, and the fleet can start it there at any time. It never sends a score. The drawing is done in software there,
+so its frame times say nothing about how smooth the game is.
+
 ## Not applicable (fleet game-engine rules — N/A here, with reason)
 
 This is a **turn-based Redux + DOM** word game. The board is one 2D canvas:
@@ -83,7 +91,8 @@ cannot pass.
 `main` is protected. The seven required checks are `verify` (tsc+test+lint),
 `Analyze (javascript-typescript)` and `Analyze (actions)` (CodeQL), `Vercel`,
 `Semgrep arch-invariants` (purity gate), `E2E` (Playwright against the production
-build) and `remudero-review`. A branch must be up to date with `main` to merge.
+build) and `remudero-review`. A branch that is behind
+`main` may merge, as long as it has no conflict.
 `enforce_admins` is false (admin escape hatch).
 
 **claude-review** only comments. It does not push, approve or merge, and it does not
