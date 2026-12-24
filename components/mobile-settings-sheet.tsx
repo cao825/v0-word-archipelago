@@ -184,6 +184,7 @@ export default function MobileSettingsSheet({ isOpen, onClose, currentTheme, onS
                   <h3 className="text-sm font-medium text-sky-100 mb-2">How to Play</h3>
                   <ul className="text-xs text-sky-200 space-y-1 list-disc pl-4">
                     <li>Tap islands to select letters and form words</li>
+                    <li>Each letter must be joined to the one before it by a dotted line</li>
                     <li>Double-tap the last island to quickly submit a word</li>
                     <li>{KEYBOARD_HELP}</li>
                     <li>Complete objectives to earn bonus points</li>
