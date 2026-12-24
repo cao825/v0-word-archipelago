@@ -249,6 +249,8 @@ for (const player of players) {
             get: (RealDate, key) => (key === "now" ? () => RealDate.now() + ahead : Reflect.get(RealDate, key)),
           })
         }, SAME_PUZZLE_AT - Date.now())
+        // The server refuses to start any puzzle but the current one. This is its answer where there is no leaderboard, as here
+        await page.route("**/api/round", (route) => route.fulfill({ json: { elapsed_ms: 0 } }))
       }
       // Never touches a real leaderboard: the answer is an empty board, and a sent score stays here
       await page.route("**/api/leaderboard**", (route) => {

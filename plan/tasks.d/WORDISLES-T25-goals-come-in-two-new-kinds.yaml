@@ -1,0 +1,116 @@
+- id: WORDISLES-T25
+  title: "goals: from 2027-02-01 a round's goals can ask for a word with several vowels or a two-letter pair"
+  repo: v0-word-archipelago
+  type: implement
+  status: queued
+  attempts: 0
+  origin: architect
+  verify: auto
+  priority: 1
+  risk: high # one change across the files that must agree (Rule 19)
+  band_meaning: span
+  files:
+    - lib/utils/objectiveGenerator.ts
+    - lib/slices/gameSlice.ts
+    - __tests__/newGoalKinds.test.ts
+  design: |
+    Every round's three goals come from four kinds today: an exact length, a first letter, a last letter, or a
+    letter it contains (ObjectiveType and objectiveTypes in lib/utils/objectiveGenerator.ts). Three of the four ask
+    for one letter, so rounds ask for nearly the same thinking. Goals are not saved; they are made again from the
+    puzzle id each time (createPuzzle in lib/slices/gameSlice.ts seeds generateObjectives with seedRandom(id)).
+    Adding a kind to the list changes the seed's draws, so every goal of every puzzle would change. Shared puzzles
+    therefore get the new kinds only from a later date, and a puzzle that anyone may have played keeps its goals.
+    Span (Rule 19): the player-facing claim holds only when the generator knows the new kinds AND the slice hands it
+    the puzzle id; the random-board test below runs through the reducer, so it fails if either file is unchanged.
+    1. lib/utils/objectiveGenerator.ts:
+       a. ObjectiveType gains "vowels" and "pair"; the exported objectiveTypes list gains them too.
+       b. checkWordAgainstObjective handles them: "vowels" is true when hasAtLeastNVowels(word, parameter) (the
+          helper already in the file; vowels are a, e, i, o, u); "pair" is true when the word contains the
+          parameter's two letters side by side, in that order, case-insensitive.
+       c. Export NEW_GOAL_KINDS_FROM = "2027-02-01" and usesNewGoalKinds(puzzleId?: string): boolean. It returns
+          false for undefined; for an id that starts with a date (YYYY-MM-DD, daily, past day or hourly
+          YYYY-MM-DD-HH) it returns id.slice(0, 10) >= NEW_GOAL_KINDS_FROM; any other id (a random board's
+          "random-<uuid>", which is never saved or reopened, lib/services/savedRound.ts) returns true.
+       d. generateObjectives(seed, islands, puzzleId?: string) adds two entries to the end of its objectiveTypes
+          only when usesNewGoalKinds(puzzleId):
+          - "vowels", description "Find a word with {parameter} or more vowels", parameter drawn by seed from
+            [2, 3, 4], allParameters [2, 3, 4];
+          - "pair", description "Find a word containing '{parameter}'", parameter two lower-case letters taken
+            from a pair of islands joined by a line (island.letter + the letter of an id in island.connections),
+            drawn by seed; allParameters is every such pair on the board.
+          The existing reachability check (canComplete against findBoardWords) and fallback lengths apply to them
+          unchanged, so every new goal can be reached on its board. Ids stay `${type}-${parameter}`. With
+          usesNewGoalKinds false, the function makes exactly the calls to seed it makes today, in the same order.
+    2. lib/slices/gameSlice.ts: createPuzzle passes its timestamp: generateObjectives(seed, islands, timestamp).
+       Nothing else in the slice changes; a new goal earns OBJECTIVE_COMPLETION_BONUS (lib/constants.ts) like
+       every goal, and ObjectivesList shows its description and "+50 points" with no change.
+    3. __tests__/newGoalKinds.test.ts (Vitest; silence console.debug as __tests__/puzzleQuality.test.ts does):
+       - "WORDISLES-T25 a word completes a vowels goal or a pair goal only when it has them": "audio" completes
+         vowels-3 and "cat" does not; "other" completes pair-th, "hot" and "ht" do not, and "OTHER" does.
+       - "WORDISLES-T25 every hourly puzzle from the change on has three goals that can all be completed": for every
+         hour of February 2027, the puzzle built as createPuzzle does, but passing the id, has 3 goals and each is
+         completed by some word of findBoardWords(islands).
+       - "WORDISLES-T25 the new goal kinds appear on puzzles from the change on": over the same hours, goals of type
+         "vowels" and of type "pair" each appear on at least 10% of the puzzles.
+       - "WORDISLES-T25 puzzles dated before the change keep the goals they had": for every hour of January 2027 and
+         every day from 2026-12-01 to 2027-01-31, generateObjectives(seedRandom(id) after generateIslands, islands,
+         id) deep-equals the same call without the id.
+       - "WORDISLES-T25 a random board can deal a goal of a new kind": gameReducer with openRandomPuzzle for
+         "random-1" to "random-200" puts a "vowels" or "pair" goal in state.objectives at least once.
+    Do not change the board generator, findBoardWords, the scoring or OBJECTIVE_COMPLETION_BONUS, the number of goals,
+    saved progress, components/objectives-list.tsx, or __tests__/puzzleQuality.test.ts. Do not touch the board's
+    input or drawing (open PR #232). If this lands after 2027-01-25, move NEW_GOAL_KINDS_FROM to the first day at
+    least a week after it lands, and the February test range with it, so no puzzle anyone opened changes.
+    INVARIANT earlier-puzzles-unchanged: every daily and hourly puzzle dated before NEW_GOAL_KINDS_FROM keeps exactly the goals it has today.
+    INVARIANT goals-reachable: every hourly puzzle still has enough words and three goals that can all be completed.
+  acceptance:
+    - claim: "A word completes a vowels goal or a pair goal only when it has the vowels or the pair."
+      proof: "unit test: WORDISLES-T25 a word completes a vowels goal or a pair goal only when it has them"
+    - claim: "Every hourly puzzle from the change on has three goals, each reachable on its board."
+      # marked 2026-12-24: today's goals are reachable too, so this test passes on main as well
+      kind: guard
+      proof: "unit test: WORDISLES-T25 every hourly puzzle from the change on has three goals that can all be completed"
+    - claim: "Players of puzzles from the change on meet the two new goal kinds."
+      proof: "unit test: WORDISLES-T25 the new goal kinds appear on puzzles from the change on"
+    - claim: "A random board, dealt through the game's reducer, can ask for a goal of a new kind."
+      proof: "unit test: WORDISLES-T25 a random board can deal a goal of a new kind"
+    - claim: "The game hands each puzzle's id to the goal generator."
+      proof: "grep: generateObjectives(seed, islands, timestamp) in lib/slices/gameSlice.ts"
+    - claim: "invariant:earlier-puzzles-unchanged every daily and hourly puzzle dated before NEW_GOAL_KINDS_FROM keeps exactly the goals it has today."
+      kind: guard
+      proof: "unit test: WORDISLES-T25 puzzles dated before the change keep the goals they had"
+    - claim: "invariant:goals-reachable every hourly puzzle still has enough words and three goals that can all be completed."
+      kind: guard
+      proof: "unit test: has enough words and three goals that can all be completed"
+  rationale: |
+    Roadmap goal 7, "Rounds that differ" (decided): "The three goals of a round come in more kinds than word length
+    and a first, last or contained letter, so that two rounds ask for different thinking. A goal of a new kind is
+    worth the same points and can always be reached on its board." Goal 6 is the earliest goal with work left, but
+    the roadmap says it "starts once the swipe and the redrawn board of pull request 232 are live", and PR #232 is
+    still open, so goal 7 is the earliest goal that can start now.
+    Source: https://github.com/craigoley/v0-word-archipelago/blob/HEAD/plan/roadmap.md
+    What the user notices: from 1 February 2027 a round can ask for "Find a word with 3 or more vowels" (hunting
+    for a vowel-rich path) or "Find a word containing 'th'" (routing through one joined pair of islands), beside
+    the length and letter goals, so two days' rounds ask for different thinking. Each is worth the same +50 and
+    can be reached on its board. Puzzles before that date, which players may have played, keep their goals.
+    Settled by lookup: is this already filed or decided? -> no; no shard in plan/tasks.d/ (WORDISLES-T1 to T24)
+      edits lib/utils/objectiveGenerator.ts or adds a goal kind, and plan/tasks.yaml holds no WORDISLES task.
+    Settled by lookup: which goal kinds exist? -> length, startsWith, endsWith and contains only (ObjectiveType in
+      lib/utils/objectiveGenerator.ts); hasAtLeastNVowels exists there but no goal uses it.
+    Settled by lookup: are goals saved, or made again from the id? -> made again; createPuzzle(timestamp) seeds
+      generateObjectives (lib/slices/gameSlice.ts), and loadPuzzle rebuilds a saved round's puzzle from its id.
+    Settled by lookup: may a change to goals reach puzzles already played? -> no; roadmap "Always true": "A change
+      to boards or goals starts with puzzles of a later date. A puzzle that someone may have played never changes."
+      Hence the NEW_GOAL_KINDS_FROM date and the guard over December 2026 and January 2027.
+    Settled by lookup: may a random board get the new kinds at once? -> yes; its id is "random-" plus a new uuid
+      (createRandomPuzzleId, lib/utils/puzzleDate.ts) and a random round is never saved (toSavedRound returns null
+      for it, lib/services/savedRound.ts), so no player can open the same random board again.
+    Settled by lookup: are the new goals worth the same points? -> yes; the slice adds OBJECTIVE_COMPLETION_BONUS
+      (50, lib/constants.ts) per completed goal whatever its type, and nothing here changes it.
+    Settled by lookup: does any help text or doc list the goal kinds? -> no; How to Play says only "Complete
+      objectives to earn bonus points" (components/mobile-settings-sheet.tsx) and no *.md names the kinds.
+    Settled by lookup: does the January 2027 reachability test still hold? -> yes; puzzleQuality.test.ts calls
+      generateObjectives without an id, which keeps today's kinds, and the guard proves the id changes nothing
+      before the date.
+    Settled by lookup: is this out of scope under "Not now"? -> no; it changes neither scoring nor saved progress,
+      adds no service and no server data.

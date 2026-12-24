@@ -1,9 +1,15 @@
 # Word Isles roadmap
 
-A goal under **Decided** comes from a ruling or from this repository's own documents. A goal under **Proposed** is a
-suggestion: it comes after every decided goal and the owner may strike it. Goals are in order. Check what is already live
-before you plan, because this page says where the product is going and not what is built. Each task should change something
-a user can see, do or rely on. If nothing here is worth building next, plan nothing.
+A goal under **Decided** comes from a ruling or from this repository's own documents. Goals are in order. A goal added
+later under **Proposed** comes after them, and the owner may strike it. Check what is already live before you plan,
+because this page says where the product is going and not what is built. Each task should change something a user can
+see, do or rely on.
+
+**How far to go:** on 2026-12-24 the owner asked for better graphics, look, feel, interface and gameplay, and left the
+choices to whoever plans and builds. So a better-looking or more enjoyable round is reason enough for a task. Judge
+from the round as a player sees it: is it clear what to do, does it look good, is it fun, where would I stop? A play
+report, where there is one, has pictures of it. Plan one or two tasks at a time, the ones a player gains most from,
+and leave a goal alone once it is reached. If every goal here is reached, plan nothing.
 
 **Who it is for:** someone with two minutes and a phone who likes word games and wants a reason to come back tomorrow.
 
@@ -18,14 +24,32 @@ a user can see, do or rely on. If nothing here is worth building next, plan noth
    results show the word that scored most, and each leaderboard ranks scores from its own period.
 3. **Learned in the first round.** A new player understands how islands connect and scores a word without help, by touch,
    keyboard or screen reader. The first board loads fast on a phone.
-
-## Proposed
-
-4. **See what you missed.** After a round, show long words that the board held, familiar ones first (owner, 2026-12-24).
+4. **See what you missed.** After a round, show long words that the board held, familiar ones first (owner,
+   2026-12-24; built that day, do not redo it).
 5. **A result worth sharing.** The daily result shares as a short picture of the round that does not give the words away.
+6. **Every moment feels like something.** A scored word, a long word, a goal reached, the last seconds and the end of the
+   round each have their own look and sound, and a longer word feels bigger than a short one. No message covers a letter, the
+   clock or a goal. Players who asked for less motion or no sound still see everything that happened. This starts once
+   the swipe and the redrawn board of pull request 232 are live, and builds on them; do not redo those.
+7. **Rounds that differ.** The three goals of a round come in more kinds than word length and a first, last or contained
+   letter, so that two rounds ask for different thinking. A goal of a new kind is worth the same points and can always be
+   reached on its board.
+8. **Your own story.** A player sees how a round compares with their own earlier rounds, such as a longest word, a best score
+   or the days they played. These records are new entries beside the saved games. They stay on the
+   device, and what is saved today keeps its entries and its format.
+9. **A clear first screen.** It shows at a glance which puzzles are still open, which are done and how they went, and what to
+   play next, on a phone without scrolling.
+
+## Always true
+
+- One daily puzzle for everyone, and no second try at a board once its answers were shown.
+- A change to boards or goals starts with puzzles of a later date. A puzzle that someone may have played never changes.
+- What a player did is saved on the device only. The shared leaderboard, and the round claim
+  that its scores need, are the one exception.
 
 ## Not now
 
 - Accounts, or player data on a server beyond the shared leaderboard.
-- A change to scoring or to saved progress, or typing whole words on a keyboard. The owner decides those.
+- A change to scoring or to saved progress, or typing whole words on a keyboard. The owner decides those. New records
+  beside the saved games, as in goal 8, are not a change to saved progress.
 - Paid services. The leaderboard stays on its free store.

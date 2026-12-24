@@ -1,0 +1,73 @@
+- id: WORDISLES-T24
+  title: "start screen: coming back to a finished hourly puzzle says it is finished, before Start is pressed"
+  repo: v0-word-archipelago
+  type: implement
+  status: queued
+  attempts: 0
+  origin: architect
+  verify: auto
+  priority: 2
+  risk: medium
+  files:
+    - components/game-board.tsx
+    - __tests__/finishedHourNotice.test.tsx
+  design: |
+    A finished hourly round is saved with finished: true (toSavedRound in lib/services/savedRound.ts), and
+    roundToResume skips finished rounds, so opening the page again after the results lands on the start screen. That
+    screen is the same one a player who has not played sees: the Hourly tab, the countdown, "You can play this puzzle
+    once", the hidden board and the Start button. Pressing Start opens the old results (openPlayedPuzzle in
+    components/game-board.tsx). The text that explains this already exists, but game-board.tsx sets it only in
+    handleChooseAnother, after the results' "Choose Another Puzzle" button; on page open nothing sets it.
+    1. components/game-board.tsx exports FINISHED_HOUR_NOTICE = "You have finished this hour's puzzle. Press Start to
+       see your result, or choose another puzzle." (the text handleChooseAnother uses today, unchanged), and
+       handleChooseAnother uses the constant in place of its literal.
+    2. A ref set to true in handleOpenRound records that the page went back to a round. A useEffect with no
+       dependencies, declared after the useSavedRound(handleOpenRound) call so it runs after the page-open check, calls
+       setPickerNotice(FINISHED_HOUR_NOTICE) when that ref is still false and loadRounds()[currentPuzzleId("hourly")]
+       exists with finished true. Follow the file's eslint pattern for a one-time setState in an effect.
+    3. The notice is shown only while the board is that puzzle's: when puzzleDate (state.game.gameTimestamp) changes
+       to a puzzle with no saved round, as when the next hour's board comes in, pickerNotice set by this effect is
+       cleared. handleChangePuzzleMode, handleStartGame and handleDealRandom keep clearing it as today.
+    4. __tests__/finishedHourNotice.test.tsx follows __tests__/noReplay.test.tsx (island-map mocked, only Date faked at
+       12:30 UTC on 2026-12-23, its openPage, pressStart and playRound helpers, the helpers from __tests__/mount.ts).
+       Test "WORDISLES-T24 a reload after this hour's puzzle was finished says so before Start is pressed": play the
+       round out, unmount, open the page again, and before Start is pressed the page text contains FINISHED_HOUR_NOTICE
+       and the store has gameActive false and gameOver false. A second check in the same test: a fresh page with
+       empty storage does not contain the notice.
+    Do not change lib/hooks/use-saved-round.ts, lib/services/savedRound.ts, lib/utils/roundStorage.ts,
+    components/puzzle-mode-picker.tsx (it already shows notice in a role="status" line), the notice's text, which
+    puzzles may be replayed, the scoring or saved progress.
+    INVARIANT reload-opens-result: pressing Start after a reload of a finished hourly puzzle still opens its result, not a new round.
+    INVARIANT next-hour-plays: in the next hour the page still opens that hour's puzzle for play.
+  acceptance:
+    - claim: "A player who comes back to an hourly puzzle that they finished is told so on the start screen, before pressing Start."
+      proof: "unit test: WORDISLES-T24 a reload after this hour's puzzle was finished says so before Start is pressed"
+    - claim: "The page-open check sets the notice from the shared FINISHED_HOUR_NOTICE constant."
+      proof: "grep: setPickerNotice(FINISHED_HOUR_NOTICE) in components/game-board.tsx"
+    - claim: "invariant:reload-opens-result pressing Start after a reload of a finished hourly puzzle still opens its result, not a new round."
+      kind: guard
+      proof: "unit test: opens its result after a reload"
+    - claim: "invariant:next-hour-plays in the next hour the page still opens that hour's puzzle for play."
+      kind: guard
+      proof: "unit test: makes way for the next hour's puzzle"
+  rationale: |
+    note-61678f35c42b70be (play of 2026-12-24 at commit bbf3ee9de, folder play-17789190387/).
+    What I saw: the keyboard player finished the hour's own puzzle (report.json: "puzzle": "the one of the hour",
+    6455 points, "the results opened" at 125 s). computer-keyboard-only-7-coming-back-after-a-reload.jpg, taken after
+    the reload, shows the Hourly tab chosen, "25:04 until the next hourly puzzle", "You can play this puzzle once, and
+    its clock does not stop if you leave", and the letterless board, with no line saying this hour's puzzle is done. It
+    looks the same as computer-keyboard-only-1-start-screen.jpg, taken before the round.
+    What I conclude: a player who comes back within the hour is invited, in the same words, to play a puzzle that they
+    may not play again, and learns that it is spent only when Start opens the old results instead of a round. The
+    exact sentence that would tell them is already in the game, but only after "Choose Another Puzzle".
+    Roadmap goal 1 (decided): "The hourly puzzle is played once as well".
+    Source: https://github.com/craigoley/v0-word-archipelago/blob/HEAD/plan/roadmap.md
+    Settled by lookup: is this already filed or decided? -> no; no task in plan/tasks.d/ (T1 to T23) sets the start
+      screen's notice, and plan/tasks.yaml is empty. noReplay.test.tsx checks the notice only after "Choose Another
+      Puzzle", and "opens its result after a reload" checks the store after Start, not the screen before it.
+    Settled by lookup: is a finished round resumed on page open? -> no; roundToResume keeps only rounds with finished
+      false (lib/services/savedRound.ts), so the start screen shows.
+    Settled by lookup: does it change the rules, scoring, look or saved progress, or fall under "Not now"? -> no; the
+      notice text and its place under the puzzle tabs exist, nothing new is saved, and replay rules stay.
+    Settled by lookup: does it collide with open PR #232 (swipe on a redrawn board)? -> it may also touch
+      components/game-board.tsx; this task edits only the notice state and handleOpenRound, not the board's input.
