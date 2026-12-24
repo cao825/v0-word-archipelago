@@ -6,6 +6,18 @@ import { Trophy, Check } from "lucide-react"
 import LeaderboardDisplay from "./leaderboard-display"
 import { formatInitials, submitLeaderboardEntry, type SubmissionResult } from "@/lib/utils/leaderboardUtils"
 import { SHARED_RESULT_DELAY_MS, DEVICE_RESULT_DELAY_MS } from "@/lib/constants"
+import { currentPuzzleId } from "@/lib/utils/puzzleClock"
+
+export const LEADERBOARD_CLOSED =
+  "This puzzle's hour has ended, so its leaderboard is closed and your score was not sent."
+
+/**
+ * The server files a score under the hour it arrives in, so a score from a puzzle
+ * whose hour has ended would land on the next hour's board.
+ */
+export function isLeaderboardOpen(puzzleId: string, now: number = Date.now()): boolean {
+  return puzzleId === currentPuzzleId("hourly", now)
+}
 
 interface ScoreSubmissionProps {
   score: number
@@ -15,6 +27,7 @@ interface ScoreSubmissionProps {
   onSubmit: () => void
   onSkip: () => void
   playerInitials?: string // Optional prop to pre-fill initials
+  leaderboardPuzzleId?: string // The round's puzzle id: its hour's board closes when the hour ends
 }
 
 export default function ScoreSubmission({
@@ -25,6 +38,7 @@ export default function ScoreSubmission({
   onSubmit,
   onSkip,
   playerInitials = "",
+  leaderboardPuzzleId,
 }: ScoreSubmissionProps) {
   const [initials, setInitials] = useState(playerInitials)
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -32,6 +46,7 @@ export default function ScoreSubmission({
   const [result, setResult] = useState<SubmissionResult | null>(null)
   const [showLeaderboard, setShowLeaderboard] = useState(false)
   const [submittedInitials, setSubmittedInitials] = useState("")
+  const [hourEnded, setHourEnded] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
 
   // Auto-focus the input field when component mounts
@@ -43,6 +58,12 @@ export default function ScoreSubmission({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+
+    // The hour can turn while the player types
+    if (leaderboardPuzzleId !== undefined && !isLeaderboardOpen(leaderboardPuzzleId)) {
+      setHourEnded(true)
+      return
+    }
 
     if (!initials.trim()) {
       setError("Please enter your initials")
@@ -94,6 +115,24 @@ export default function ScoreSubmission({
         <LeaderboardDisplay highlightInitials={submittedInitials} />
         <button
           onClick={onSubmit}
+          className="w-full bg-amber-500 hover:bg-amber-600 text-white py-2 px-3 rounded-lg font-medium transition-colors"
+        >
+          Continue
+        </button>
+      </div>
+    )
+  }
+
+  const closed =
+    !result && leaderboardPuzzleId !== undefined && (hourEnded || !isLeaderboardOpen(leaderboardPuzzleId))
+  if (closed) {
+    return (
+      <div className="text-center space-y-4">
+        <div role="status">
+          <p className="text-slate-300">{LEADERBOARD_CLOSED}</p>
+        </div>
+        <button
+          onClick={onSkip}
           className="w-full bg-amber-500 hover:bg-amber-600 text-white py-2 px-3 rounded-lg font-medium transition-colors"
         >
           Continue

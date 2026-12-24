@@ -164,6 +164,7 @@ export default function GameOverModal({
                 wordsFound={foundWordsCount}
                 objectivesCompleted={completedObjectivesCount}
                 totalObjectives={objectives.length}
+                leaderboardPuzzleId={puzzleDate}
                 onSubmit={handleScoreSubmitted}
                 onSkip={() => {
                   setScoreSubmitted(true) // Mark as submitted even if skipped
