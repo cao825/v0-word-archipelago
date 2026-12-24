@@ -1,0 +1,84 @@
+- id: WORDISLES-T29
+  title: "board: a longer scored word lights up the board with bigger rings, and a word of six letters or more sends a second wave"
+  repo: v0-word-archipelago
+  type: implement
+  status: queued
+  attempts: 0
+  origin: architect
+  verify: auto
+  priority: 2
+  risk: low
+  files:
+    - components/board-painter.ts
+    - __tests__/scoredBurst.test.ts
+  design: |
+    components/board-painter.ts draws the light of a scored word in flash(path, true): a GOOD_COLOR trail along the
+    path (lineWidth 9, TRAIL_MS 650) and one ring per island (size * 1.2, growing by RIPPLE_GROWTH 0.8 over RIPPLE_MS
+    450, each starting RIPPLE_STAGGER_MS 50 after the one before). Each ring is the same whatever the word's length, so
+    a seven-letter word lights up much like a three-letter one, only with more rings. flash and ripple do nothing when
+    the painter is not moving (setMoving(false), which island-map.tsx sets for players who ask for less motion).
+    1. board-painter.ts exports a pure helper scoredBurst(letters: number): { ringScale: number; growth: number;
+       waves: number; trailWidth: number }. With extra = Math.min(Math.max(letters - 3, 0), 5):
+       ringScale = 1.2 + 0.1 * extra, growth = RIPPLE_GROWTH + 0.15 * extra, trailWidth = 9 + 2 * extra, and
+       waves = 2 when letters >= BONUS_WORD_MIN_LENGTH (lib/constants.ts, 6), else 1. A three-letter word gets
+       exactly today's numbers (1.2, 0.8, 1, 9).
+    2. flash(path, true) uses scoredBurst(path.length): the trail's width is trailWidth (a Trail gains a width field;
+       drawMarks uses it instead of the literal 9), each ring's size is size * ringScale and it grows by growth (a
+       Ripple gains a growth field; ripple() for a single pick keeps RIPPLE_GROWTH). With waves 2, a second ring per
+       island, in the same colour, starts after the first wave: at start + path.length * RIPPLE_STAGGER_MS +
+       RIPPLE_MS / 2 + index * RIPPLE_STAGGER_MS.
+    3. flash(path, false), the refused word, stays exactly as today: a BAD_COLOR trail of width 9 and no rings. The
+       early return when the painter is not moving stays.
+    4. __tests__/scoredBurst.test.ts (Vitest; the canvas context is the stub in vitest.setup.js, whose arc and
+       lineWidth can be read; vi.spyOn(performance, "now") steers the clock; BoardPainter.create(canvas) as
+       __tests__/boardPainter.test.ts does, then show() a scene with a line of islands, setMoving(true) and run the
+       frame queued by requestAnimationFrame, which vitest.setup.js maps to setTimeout). Titles:
+       - "WORDISLES-T29 a longer scored word gets bigger rings and a wider trail": scoredBurst(3) equals
+         { ringScale: 1.2, growth: 0.8, waves: 1, trailWidth: 9 }, and scoredBurst(7) is larger in ringScale, growth
+         and trailWidth.
+       - "WORDISLES-T29 a word of six letters or more sends a second wave of rings": a frame drawn after the first
+         wave has faded but within the second (time after flash = 6 * 50 + 450 + 10 ms) draws ring arcs for a
+         six-island path and none for a five-island path.
+       - "WORDISLES-T29 a refused word still draws its red way without rings": after flash(path, false), the next
+         frame strokes with lineWidth 9 in BAD_COLOR (#fca5a5) and draws no more arcs than a frame without the flash.
+       - "WORDISLES-T29 the board stays still for players who ask for less motion": with the painter not moving,
+         flash(path, true) then redraw() draws no more arcs than redraw() alone.
+    Do not change components/island-map.tsx, components/game-board.tsx, components/live-word-display.tsx
+    (WORDISLES-T28), the scoring, the next-pick and refused-island rings, the sea, or any colour.
+    INVARIANT refused-word-unchanged: a refused word's way is still a red trail of width 9 with no rings.
+    INVARIANT still-for-less-motion: with the painter not moving, a scored word still draws no rings or trail.
+  acceptance:
+    - claim: "A longer scored word gets bigger, further-reaching rings and a wider trail, and a three-letter word looks as today."
+      proof: "unit test: WORDISLES-T29 a longer scored word gets bigger rings and a wider trail"
+    - claim: "A word of six letters or more sends a second wave of rings across its islands."
+      proof: "unit test: WORDISLES-T29 a word of six letters or more sends a second wave of rings"
+    - claim: "The scored word's light is sized from its length."
+      proof: "grep: scoredBurst(path.length) in components/board-painter.ts"
+    - claim: "invariant:refused-word-unchanged a refused word's way is still a red trail of width 9 with no rings."
+      kind: guard
+      proof: "unit test: WORDISLES-T29 a refused word still draws its red way without rings"
+    - claim: "invariant:still-for-less-motion with the painter not moving, a scored word still draws no rings or trail."
+      kind: guard
+      proof: "unit test: WORDISLES-T29 the board stays still for players who ask for less motion"
+  rationale: |
+    Roadmap goal 6, "Every moment feels like something" (decided): "A scored word, a long word ... each have their own
+    look and sound, and a longer word feels bigger than a short one." Goals 1 to 5 are reached (see WORDISLES-T13 and
+    T26), so goal 6 is the earliest goal with work left. WORDISLES-T26 made a longer word sound bigger; this makes it
+    look bigger on the board, where the player's eyes are.
+    Source: https://github.com/craigoley/v0-word-archipelago/blob/HEAD/plan/roadmap.md
+    What the user notices: when a word is scored, its islands ring out further and its path glows thicker the longer
+    the word is, and a six-letter word or longer rings across the board twice. A three-letter word looks as it does
+    today. Players who ask for less motion keep a still board and read the word, its points and "6-letter word!" in
+    the line above the board (WORDISLES-T28).
+    Settled by lookup: is this already filed or decided? -> no; WORDISLES-T13 (merged) made the board's wrapper pulse
+      to scale 1.02 for every scored word, the same for any length; WORDISLES-T7 (merged) added the next-pick rings.
+      No shard in plan/tasks.d/ (T1 to T28) sizes the scored word's light by its length; plan/tasks.yaml is [].
+    Settled by lookup: how does a scored word look on the board today? -> flash(path, true) in
+      components/board-painter.ts: a trail of fixed width 9 and one ring per island of fixed size 1.2 and growth 0.8.
+    Settled by lookup: what counts as a long word? -> BONUS_WORD_MIN_LENGTH = 6 (lib/constants.ts), the length the
+      slice records as a bonus word and the top bar shows as "Bonus".
+    Settled by lookup: does less motion keep the board still? -> yes; island-map.tsx calls setMoving(!reduceMotion),
+      and flash returns early when not moving.
+    Settled by lookup: is this out of scope under "Not now"? -> no; it changes neither scoring nor saved progress.
+    Edits only components/board-painter.ts and a new test, different files from WORDISLES-T28, so both can be built
+    at the same time.
