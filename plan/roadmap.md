@@ -12,7 +12,8 @@ a user can see, do or rely on. If nothing here is worth building next, plan noth
 1. **One puzzle that everyone shares.** All players get the same board at the same moment, and one daily puzzle with a
    streak brings them back. The daily puzzle is played once a day. The streak, best score and each day's result
    stay on the device. Past days can be played too, once each, and do not change the streak.
-   Random boards are open at any time. No board can be played again once its answers were shown.
+   Random boards are open at any time. The hourly puzzle is played once as well: no reset during its round, and its clock
+   does not stop if the player leaves. Every board keeps its letters hidden until the clock starts (owner, 2026-12-24).
 2. **A round that feels fair.** Real words are accepted and nonsense is not, every goal can be reached on its board, the
    results show the word that scored most, and each leaderboard ranks scores from its own period.
 3. **Learned in the first round.** A new player understands how islands connect and scores a word without help, by touch,
@@ -20,7 +21,7 @@ a user can see, do or rely on. If nothing here is worth building next, plan noth
 
 ## Proposed
 
-4. **See what you missed.** After a round, show the longest words that the board held.
+4. **See what you missed.** After a round, show long words that the board held, familiar ones first (owner, 2026-12-24).
 5. **A result worth sharing.** The daily result shares as a short picture of the round that does not give the words away.
 
 ## Not now

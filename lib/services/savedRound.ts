@@ -1,5 +1,4 @@
 import { GAME_DURATION_SECONDS } from "../constants"
-import { isDayMode } from "../utils/puzzleClock"
 import type { BestWord, GameState } from "../slices/gameSlice"
 
 /**
@@ -13,7 +12,7 @@ export interface SavedRound {
   mode: "hourly" | "daily" | "past"
   /**
    * When the clock runs out, in epoch milliseconds. It keeps running while the page
-   * is closed. 0 for an hourly round, which is only saved once it is finished.
+   * is closed. 0 for a finished hourly round saved before hourly rounds kept their end.
    */
   endsAt: number
   /** True once the player has reached the results. */
@@ -29,13 +28,12 @@ export interface SavedRound {
 }
 
 /**
- * The round to save, or null for none. A day's round is saved from its start, so it
- * can't be restarted. An hourly one is saved once its answers are on screen. A random
- * one never is, because its board doesn't come back.
+ * The round to save, or null for none. A shared puzzle's round is saved from its start,
+ * so it can't be restarted. A random one never is, because its board doesn't come back.
  */
 export function toSavedRound(game: GameState): SavedRound | null {
   if (game.puzzleMode === "random") return null
-  if (!game.gameOver && !(game.gameActive && isDayMode(game.puzzleMode))) return null
+  if (!game.gameOver && !game.gameActive) return null
 
   return {
     puzzleId: game.gameTimestamp,
@@ -63,12 +61,19 @@ export const isOver = (round: SavedRound, now: number = Date.now()): boolean =>
 
 /**
  * The round that opening the game should go straight back to: its clock is still
- * running, or it is today's and ran out before the player saw the results.
+ * running, or it is a current puzzle's and ran out before the player saw the results.
+ * When there are several, the one that this tab was playing comes first.
  */
-export function roundToResume(rounds: SavedRound[], todayId: string, now: number = Date.now()): SavedRound | undefined {
-  return rounds
-    .filter((round) => !round.finished && (!isOver(round, now) || round.puzzleId === todayId))
-    .sort((a, b) => b.endsAt - a.endsAt)[0]
+export function roundToResume(
+  rounds: SavedRound[],
+  currentIds: string[],
+  now: number = Date.now(),
+  tabPuzzleId: string | null = null,
+): SavedRound | undefined {
+  const unfinished = rounds
+    .filter((round) => !round.finished && (!isOver(round, now) || currentIds.includes(round.puzzleId)))
+    .sort((a, b) => b.endsAt - a.endsAt)
+  return unfinished.find((round) => round.puzzleId === tabPuzzleId) ?? unfinished[0]
 }
 
 const isCount = (value: unknown): boolean => Number.isFinite(value) && (value as number) >= 0
@@ -89,7 +94,7 @@ export function isSavedRound(value: unknown): value is SavedRound {
   return (
     typeof round.puzzleId === "string" &&
     (round.mode === "hourly"
-      ? /^\d{4}-\d{2}-\d{2}-\d{2}$/.test(round.puzzleId) && round.finished === true
+      ? /^\d{4}-\d{2}-\d{2}-\d{2}$/.test(round.puzzleId)
       : (round.mode === "daily" || round.mode === "past") && /^\d{4}-\d{2}-\d{2}$/.test(round.puzzleId)) &&
     typeof round.finished === "boolean" &&
     [round.endsAt, round.score, round.comboCount, round.lastWordTime].every(isCount) &&

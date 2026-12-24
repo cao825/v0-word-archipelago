@@ -36,7 +36,7 @@ describe("when the hour changes", () => {
   })
 
   it("keeps the results on screen after time runs out", () => {
-    const finished = gameReducer({ ...startRoundBeforeTheHour(), timeLeft: 1 }, tickTimer())
+    const finished = gameReducer({ ...startRoundBeforeTheHour(), roundEndsAt: BEFORE.getTime() }, tickTimer())
     expect(finished.gameOver).toBe(true)
     vi.setSystemTime(AFTER)
 

@@ -1,8 +1,26 @@
 import { PAST_DAYS_SHOWN } from "../constants"
-import { isSavedRound, type SavedRound } from "../services/savedRound"
+import { isOver, isSavedRound, type SavedRound } from "../services/savedRound"
 import { currentPuzzleId, pastDailyIds } from "./puzzleClock"
 
 export const ROUNDS_KEY = "wordArchipelago_dailyRound"
+const TAB_PUZZLE_KEY = "wordArchipelago_tabPuzzle"
+
+/** The puzzle that this tab played last. It outlives a reload, and other tabs have their own. */
+export function loadTabPuzzle(): string | null {
+  try {
+    return sessionStorage.getItem(TAB_PUZZLE_KEY)
+  } catch {
+    return null
+  }
+}
+
+export function saveTabPuzzle(puzzleId: string): void {
+  try {
+    sessionStorage.setItem(TAB_PUZZLE_KEY, puzzleId)
+  } catch (error) {
+    console.error("Could not note this tab's puzzle:", error)
+  }
+}
 
 /** Read the rounds saved on this device, by puzzle id. Damaged ones are left out. */
 export function loadRounds(): Record<string, SavedRound> {
@@ -23,8 +41,9 @@ export function saveRound(round: SavedRound): void {
   // "" sorts before every day, so nothing is dropped if the list were ever empty
   const oldestDay = pastDailyIds(PAST_DAYS_SHOWN).at(-1) ?? ""
   const hour = currentPuzzleId("hourly")
-  const rounds = Object.entries({ ...loadRounds(), [round.puzzleId]: round }).filter(([id, { mode }]) =>
-    mode === "hourly" ? id === hour : id >= oldestDay,
+  const rounds = Object.entries({ ...loadRounds(), [round.puzzleId]: round }).filter(([id, saved]) =>
+    // A round started just before the hour turned is still being played
+    saved.mode === "hourly" ? id === hour || !isOver(saved) : id >= oldestDay,
   )
   try {
     localStorage.setItem(ROUNDS_KEY, JSON.stringify(Object.fromEntries(rounds)))

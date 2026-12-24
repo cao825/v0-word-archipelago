@@ -7394,12 +7394,12 @@ FontEidEmaGsGtaHicJsForphicKesKsmMsJousJyFyceteKsJousEnEphyllaceousHteJsFleuralE
 GneIsGsFicHallyCloniteIsCmaseGsDeEsDicEteGsDogenHeIsJesJisHicHsFramIsEidElogicJalIesIstKsHyFysesHisGticEmeGsGterJsEsanHs
 FesFimeterLsGsEtechnicLalLsFicHallyHsDurgiesGyCthumGsCzzyvaHsBzzDs`
 
-export function decodePlayableWords(): string[] {
+export function decodePlayableWords(encodedWords: string = encodedPlayableWords): string[] {
   const words: string[] = []
   const prefixBase = "A".charCodeAt(0)
   let previousWord = ""
 
-  for (const [, count, suffix] of encodedPlayableWords.matchAll(/([A-Z])([a-z]*)/g)) {
+  for (const [, count, suffix] of encodedWords.matchAll(/([A-Z])([a-z]*)/g)) {
     const prefixLength = count.charCodeAt(0) - prefixBase
     previousWord = previousWord.slice(0, prefixLength) + suffix
     words.push(previousWord)

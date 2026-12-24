@@ -47,12 +47,14 @@ test.describe("leaderboard API contract", () => {
     expect(res.status()).toBe(400)
   })
 
-  test("happy path: a valid score persists, GET returns it (needs Redis creds)", async ({ request }) => {
+  // The accepted score, with its round, is covered by the unit tests: a real round takes two minutes
+  test("a score without a round that the server saw start is refused (409), GET answers (needs Redis creds)", async ({
+    request,
+  }) => {
     test.skip(!process.env.KV_REST_API_URL, "needs Upstash Redis creds (set KV_REST_API_URL to run)")
 
     const post = await request.post("/api/leaderboard", { data: { player_initials: "E2E", score: 4242 } })
-    expect(post.status()).toBe(200)
-    expect((await post.json()).success).toBe(true)
+    expect(post.status()).toBe(409)
 
     const get = await request.get("/api/leaderboard?timeframe=all")
     expect(get.status()).toBe(200)
