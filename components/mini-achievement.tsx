@@ -28,7 +28,7 @@ export default function MiniAchievement({ title, isVisible, onClose }: MiniAchie
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -20 }}
           transition={{ duration: 0.3 }}
-          className="fixed top-16 left-1/2 transform -translate-x-1/2 z-50 bg-emerald-600 text-white px-4 py-2 rounded-lg shadow-lg"
+          className="bg-emerald-600 text-white px-4 py-2 rounded-lg shadow-lg"
         >
           <div className="flex flex-col items-center">
             <h3 className="font-bold text-sm">{title}</h3>

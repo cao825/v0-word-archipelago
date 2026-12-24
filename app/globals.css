@@ -120,12 +120,13 @@
   }
 }
 
-/* Improved smooth transitions with better performance */
+/* Improved smooth transitions. No will-change here: it would make every box with this
+   class the frame for its position: fixed children, so the Start button would sit at the
+   bottom of the board instead of the bottom of the screen. */
 .transition-all {
   transition-property: all;
   transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
   transition-duration: 300ms;
-  will-change: transform, opacity;
 }
 
 /* Improved responsive styles */

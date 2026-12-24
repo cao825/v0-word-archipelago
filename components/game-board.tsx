@@ -46,6 +46,7 @@ import IslandMap from "./island-map"
 import ObjectivesList from "./objectives-list"
 import FoundWordsList from "./found-words-list"
 import WordControls from "./word-controls"
+import NoticeStack from "./notice-stack"
 import LiveWordDisplay from "./live-word-display"
 import AudioManager from "./audio-manager"
 import PointsAnimation from "./points-animation"
@@ -169,6 +170,7 @@ export default function GameBoard() {
     if (e.key === "Enter" && selectedIslands.length > 0 && !target?.closest("button, a, input")) {
       dispatch(submitWord())
     } else if (e.key === "Escape") {
+      dispatch(resetInvalidSubmission())
       dispatch(resetSelection())
     }
   })
@@ -184,6 +186,8 @@ export default function GameBoard() {
   // Event handlers - React Compiler will optimize these
   const handleIslandClick = (id: string) => {
     if (gameActive) {
+      // The next pick ends a refusal, or its message would be shown as the reason
+      dispatch(resetInvalidSubmission())
       dispatch(selectIsland(id))
     }
   }
@@ -210,6 +214,7 @@ export default function GameBoard() {
   }
 
   const handleResetSelection = () => {
+    dispatch(resetInvalidSubmission())
     dispatch(resetSelection())
   }
 
@@ -454,7 +459,6 @@ export default function GameBoard() {
           isVisible={pointsAnimation.isVisible}
           onComplete={handlePointsAnimationComplete}
         />
-        <ObjectiveCompleteNotification />
 
         <Activity mode={showGameNotification ? "visible" : "hidden"}>
           <GameNotification
@@ -464,19 +468,22 @@ export default function GameBoard() {
           />
         </Activity>
 
-        <WordFoundToast
-          word={wordFoundToast.word}
-          points={wordFoundToast.points}
-          isVisible={wordFoundToast.visible}
-          onClose={handleCloseWordFoundToast}
-          comboCount={comboCount}
-          multiplier={highestMultiplier}
-        />
-        <MiniAchievement
-          title={miniAchievement.title}
-          isVisible={miniAchievement.visible}
-          onClose={handleCloseMiniAchievement}
-        />
+        <NoticeStack>
+          <WordFoundToast
+            word={wordFoundToast.word}
+            points={wordFoundToast.points}
+            isVisible={wordFoundToast.visible}
+            onClose={handleCloseWordFoundToast}
+            comboCount={comboCount}
+            multiplier={highestMultiplier}
+          />
+          <MiniAchievement
+            title={miniAchievement.title}
+            isVisible={miniAchievement.visible}
+            onClose={handleCloseMiniAchievement}
+          />
+          <ObjectiveCompleteNotification />
+        </NoticeStack>
         <LeaderboardButton isVisible={!gameActive} />
 
         {gameActive && (
@@ -505,6 +512,7 @@ export default function GameBoard() {
             isValid={isWordValid}
             invalidSubmission={invalidSubmission}
             duplicateSubmission={duplicateSubmission}
+            message={message}
           />
         )}
 
@@ -537,7 +545,8 @@ export default function GameBoard() {
                 {GAME_DURATION_SECONDS / 60} minutes, and the letters appear when you start.
                 {isPlayedOnce(puzzleMode) && " You can play this puzzle once, and its clock does not stop if you leave."}
               </p>
-              <p className="px-4 pt-2 text-center text-sm text-sky-100">{KEYBOARD_HELP}</p>
+              {/* A phone has no keyboard, and the space lets the board clear the Start button */}
+              <p className="px-4 pt-2 text-center text-sm text-sky-100 pointer-coarse:hidden">{KEYBOARD_HELP}</p>
             </div>
           )}
 
@@ -585,6 +594,9 @@ export default function GameBoard() {
           )}
         </div>
 
+        {/* Room to scroll the board clear of the buttons pinned to the bottom of the screen */}
+        {!gameActive && !gameOver && <div className="h-20" />}
+
         {!gameOver && (
           <FloatingGameControls
             onStartGame={handleStartGame}
@@ -624,8 +636,8 @@ export default function GameBoard() {
         </ModalOverlay>
       </div>
 
-      {/* Outside the board's box: transition-all sets will-change, which would size this to
-          the board instead of the screen and cut off the top of the results */}
+      {/* Outside the board's box, so nothing set on the board can size this to the board
+          instead of the screen and cut off the top of the results */}
       <Activity mode={showGameOver ? "visible" : "hidden"}>
         <Suspense fallback={<div />}>
           {/* Activity keeps a hidden modal's state, so give each round a fresh one.

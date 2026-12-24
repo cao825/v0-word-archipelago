@@ -65,7 +65,6 @@ export default function ObjectiveCompleteNotification() {
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -20 }}
           transition={{ duration: 0.3 }}
-          className="fixed top-12 left-1/2 transform -translate-x-1/2 z-50"
         >
           <div className="bg-amber-500 text-white px-4 py-2 rounded-lg shadow-lg flex items-center gap-2">
             <CheckCircle className="h-5 w-5" />
