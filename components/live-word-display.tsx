@@ -3,6 +3,14 @@
 import { motion } from "framer-motion"
 import { MIN_WORD_LENGTH } from "@/lib/constants"
 
+/** What the last scored word earned: told in the word line until the next letter is picked. */
+export interface RoundNews {
+  word: string
+  points: number
+  /** Short pills beside the word: a goal reached, a long word, a combo. */
+  notes: string[]
+}
+
 interface LiveWordDisplayProps {
   currentWord: string
   isValid: boolean
@@ -10,6 +18,7 @@ interface LiveWordDisplayProps {
   duplicateSubmission: boolean
   /** Why the last word was refused. */
   message?: string
+  news?: RoundNews | null
 }
 
 export default function LiveWordDisplay({
@@ -18,6 +27,7 @@ export default function LiveWordDisplay({
   invalidSubmission,
   duplicateSubmission,
   message = "",
+  news = null,
 }: LiveWordDisplayProps) {
   // `displayWord` is derived directly from the `currentWord` prop — no local
   // state/effect mirror needed (the prop change already re-renders the component).
@@ -38,7 +48,7 @@ export default function LiveWordDisplay({
 
   // Nothing here waits for an animation: a swipe adds letters faster than one would end
   return (
-    <div className="flex h-10 items-center justify-center gap-2">
+    <div data-testid="word-line" className="flex h-10 items-center justify-center gap-2">
       {displayWord && (
         <div className={`flex gap-1 font-mono text-xl font-bold ${getTextColor()}`}>
           {[...displayWord].map((letter, index) => (
@@ -60,7 +70,25 @@ export default function LiveWordDisplay({
           {refusal}
         </p>
       )}
-      {!displayWord && !refusal && (
+      {!displayWord && !refusal && news && (
+        <motion.div
+          // Keyed on the word, so each scored word scales in once
+          key={news.word}
+          initial={{ scale: 0.8 }}
+          animate={{ scale: 1 }}
+          transition={{ duration: 0.15 }}
+          className="flex items-center gap-2"
+        >
+          <span className="font-mono text-xl font-bold text-white">{news.word}</span>
+          <span className="font-bold text-emerald-300">+{news.points}</span>
+          {news.notes.map((note) => (
+            <span key={note} className="rounded-full bg-amber-500/90 px-2 py-0.5 text-xs font-bold text-white">
+              {note}
+            </span>
+          ))}
+        </motion.div>
+      )}
+      {!displayWord && !refusal && !news && (
         <p className="text-sm text-sky-100">Slide or tap along the lines to spell {MIN_WORD_LENGTH} letters or more</p>
       )}
     </div>
