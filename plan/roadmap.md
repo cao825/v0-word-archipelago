@@ -35,7 +35,7 @@ and leave a goal alone once it is reached. If every goal here is reached, plan n
    letter, so that two rounds ask for different thinking. A goal of a new kind is worth the same points and can always be
    reached on its board.
 8. **Your own story.** A player sees how a round compares with their own earlier rounds, such as a longest word, a best score
-   or the days they played. These records are new entries beside the saved games, which is allowed. They stay on the
+   or the days they played. These records are new entries beside the saved games. They stay on the
    device, and what is saved today keeps its entries and its format.
 9. **A clear first screen.** It shows at a glance which puzzles are still open, which are done and how they went, and what to
    play next, on a phone without scrolling.
@@ -44,10 +44,12 @@ and leave a goal alone once it is reached. If every goal here is reached, plan n
 
 - One daily puzzle for everyone, and no second try at a board once its answers were shown.
 - A change to boards or goals starts with puzzles of a later date. A puzzle that someone may have played never changes.
-- What a player did is saved on the device only. The shared leaderboard is the one exception.
+- What a player did is saved on the device only. The shared leaderboard, and the round claim
+  that its scores need, are the one exception.
 
 ## Not now
 
 - Accounts, or player data on a server beyond the shared leaderboard.
-- A change to scoring or to saved progress, or typing whole words on a keyboard. The owner decides those.
+- A change to scoring or to saved progress, or typing whole words on a keyboard. The owner decides those. New records
+  beside the saved games, as in goal 8, are not a change to saved progress.
 - Paid services. The leaderboard stays on its free store.
