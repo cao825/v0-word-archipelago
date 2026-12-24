@@ -11,6 +11,8 @@ const THINKING_MS = 3500
 /** Slower than the 300 ms in which two taps on one island submit the word. */
 const TAP_GAP_MS = 350
 const LONGEST_WORD = 6
+/** The hour makes the puzzle, so a player that always starts at this time gets the same one, and two plays can be compared. */
+const SAME_PUZZLE_AT = Date.parse("2026-12-24T15:05:00Z")
 
 interface SeenIsland {
   letter: string
@@ -34,6 +36,8 @@ interface Player {
   submit: (page: Page) => Promise<void>
   clear: (page: Page) => Promise<void>
   phone?: boolean
+  /** Which puzzle it gets. One player takes the hour's own, so that new boards are seen too. */
+  puzzle: "the same every time" | "the one of the hour"
 }
 
 const board = (page: Page) => page.getByRole("group", { name: "Letter islands" })
@@ -70,16 +74,19 @@ function wordsToTry(islands: SeenIsland[]): Map<string, number[][]> {
 }
 
 async function pickWord(page: Page, player: Player, ways: number[][]): Promise<Picked> {
-  let last: Picked = "not offered"
+  let best: Picked = "not offered"
   for (const way of ways) {
+    let last: Picked = "not offered"
     for (const [position, island] of way.entries()) {
       last = await player.pick(page, island, position === 0)
       if (last !== "picked") break
     }
-    if (last !== "not offered") return last
+    if (last === "picked" || last === "ignored") return last
+    // Another way to spell it may still work
+    if (last === "not reached") best = last
     await player.clear(page)
   }
-  return last
+  return best
 }
 
 /** The island to pick, or null when the board says that it can't come next. */
@@ -149,11 +156,12 @@ function pointing(press: Press): Pick<Player, "press" | "submit" | "clear"> {
 }
 
 const players: Player[] = [
-  { name: "phone, touch", input: "touch", phone: true, pick: tap, ...pointing((_, button) => button.tap()) },
-  { name: "computer, mouse", input: "mouse", pick: click, ...pointing((_, button) => button.click()) },
+  { name: "phone, touch", input: "touch", phone: true, puzzle: "the same every time", pick: tap, ...pointing((_, button) => button.tap()) },
+  { name: "computer, mouse", input: "mouse", puzzle: "the same every time", pick: click, ...pointing((_, button) => button.click()) },
   {
     name: "computer, keyboard only",
     input: "keyboard",
+    puzzle: "the one of the hour",
     press: pressByKeys,
     pick: typeKeys,
     submit: (page) => page.keyboard.press("Enter"),
@@ -178,7 +186,7 @@ for (const player of players) {
 
     test("plays a whole round", async ({ page }) => {
       const recorder = await PlayRecorder.start(page, player.name)
-      const facts: Record<string, string | number | boolean> = {}
+      const facts: Record<string, string | number | boolean> = { puzzle: player.puzzle }
       let outcome = "could not start a round"
       let finished = false
       let leaderboardWrites = 0
@@ -190,6 +198,14 @@ for (const player of players) {
         addEventListener("keydown", () => saw("keyboard"), true)
         addEventListener("pointerdown", (event) => saw(event.pointerType), true)
       })
+      if (player.puzzle === "the same every time") {
+        await page.addInitScript((ahead) => {
+          window.Date = new Proxy(Date, {
+            construct: (RealDate, parts) => (parts.length > 0 ? Reflect.construct(RealDate, parts) : new RealDate(RealDate.now() + ahead)),
+            get: (RealDate, key) => (key === "now" ? () => RealDate.now() + ahead : Reflect.get(RealDate, key)),
+          })
+        }, SAME_PUZZLE_AT - Date.now())
+      }
       // Never touches a real leaderboard: the answer is an empty board, and a sent score stays here
       await page.route("**/api/leaderboard**", (route) => {
         if (route.request().method() !== "GET") leaderboardWrites++
@@ -282,6 +298,13 @@ for (const player of players) {
         await recorder.shot("where it stopped").catch(() => {})
       } finally {
         facts["scores it tried to send"] = leaderboardWrites
+        if (player.puzzle === "the one of the hour") {
+          // Another puzzle gives other numbers, so they are told and not kept as facts, which are compared from play to play
+          for (const name of ["words it planned", "score", "words that scored"]) {
+            if (name in facts) recorder.saw(`${name}: ${facts[name]}`)
+            delete facts[name]
+          }
+        }
         const session = await recorder.finish({ outcome, finished, facts })
         // Everything else is written down for the fleet to judge. Only a game that can't be played fails.
         expect(session.crashes, "uncaught errors").toEqual([])
