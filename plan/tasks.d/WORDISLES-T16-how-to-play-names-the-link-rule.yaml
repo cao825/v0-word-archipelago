@@ -1,0 +1,51 @@
+- id: WORDISLES-T16
+  title: "help: How to Play says that each letter must be joined to the one before it by a dotted line"
+  repo: v0-word-archipelago
+  type: implement
+  status: queued
+  attempts: 0
+  origin: architect
+  verify: auto
+  priority: 1
+  risk: low
+  files:
+    - components/mobile-settings-sheet.tsx
+    - __tests__/howToPlayLinkRule.test.tsx
+  design: |
+    How to Play in components/mobile-settings-sheet.tsx never says the rule that decides whether a pick counts: its
+    first item is "Tap islands to select letters and form words", with no word about the dotted links. Only the
+    pre-round line in game-board.tsx says "Follow the dotted lines", and it disappears once the round starts.
+    1. components/mobile-settings-sheet.tsx adds one How to Play item right after the first one: "Each letter must be
+       joined to the one before it by a dotted line". The other items, KEYBOARD_HELP among them, do not change.
+    2. __tests__/howToPlayLinkRule.test.tsx mounts MobileSettingsSheet open (as __tests__/keyboardHelp.test.tsx renders
+       How to Play) and expects the dotted-line item in its list. Its test title is "WORDISLES-T16 How to Play says each
+       letter must be joined by a dotted line".
+    Do not change components/floating-game-controls.tsx (WORDISLES-T15 edits it), game-board.tsx, the timer, any
+    reducer or the scoring.
+    INVARIANT keyboard-help-listed: How to Play still lists the keyboard keys.
+  acceptance:
+    - claim: "How to Play says that each letter must be linked to the one before it."
+      proof: "unit test: WORDISLES-T16 How to Play says each letter must be joined by a dotted line"
+    - claim: "The How to Play list carries the link-rule item."
+      proof: "grep: joined to the one before it by a dotted line in components/mobile-settings-sheet.tsx"
+    - claim: "invariant:keyboard-help-listed How to Play still lists the keyboard keys."
+      kind: guard
+      proof: "unit test: WORDISLES-T10 How to Play lists the keyboard help"
+  rationale: |
+    Roadmap goal 3, "Learned in the first round" (decided): "A new player understands how islands connect and scores a
+    word without help, by touch, keyboard or screen reader." This is the earliest goal with work left.
+    Source: https://github.com/craigoley/v0-word-archipelago/blob/HEAD/plan/roadmap.md
+    What the user notices: How to Play now says that each letter must be joined to the one before it by a dotted line,
+    so a player whose pick is refused learns why. Today How to Play never names the link rule.
+    Split from the pre-round How to Play button (WORDISLES-T15) under Rule 19: separate file and separate proof, so the
+    two tasks have no depends_on between them and can be built at once.
+    Settled by lookup: is this already filed or decided? -> no; WORDISLES-T1 to T14 (plan/tasks.d/) do not touch the
+      How to Play wording except T10, which added the keyboard keys and not the link rule.
+    Settled by lookup: does How to Play name the link rule? -> no; its items are tap to select, double-tap to submit,
+      KEYBOARD_HELP, objectives and combo (components/mobile-settings-sheet.tsx). Only the pre-round line in
+      game-board.tsx says "Follow the dotted lines".
+    Settled by lookup: is a guard for the keyboard help already in main? -> yes; "WORDISLES-T10 How to Play lists the
+      keyboard help" (__tests__/keyboardHelp.test.tsx, merged with WORDISLES-T10).
+    Settled by lookup: is this out of scope under "Not now"? -> no; it changes neither scoring nor saved progress, adds
+      no service and no way to type words.
+    Edits different files from the open pull request #211 (components/island-map.tsx), so it can be built at the same time.
