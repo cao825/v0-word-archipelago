@@ -16,6 +16,9 @@ import {
 import { currentPuzzleStart, HOUR_MS } from "@/lib/utils/puzzleClock"
 import { Loader2 } from "lucide-react"
 
+export const LEADERBOARD_SCOPE =
+  "Scores from the hourly puzzle. Your daily puzzle results stay on this device."
+
 interface LeaderboardDisplayProps {
   highlightInitials?: string
 }
@@ -292,13 +295,14 @@ export default function LeaderboardDisplay({ highlightInitials }: LeaderboardDis
           The shared leaderboard is unavailable right now. These are the scores saved on this device.
         </p>
       )}
+      <p className="mb-2 text-xs text-sky-300">{LEADERBOARD_SCOPE}</p>
       <Tabs defaultValue={activeTab} value={activeTab} onValueChange={handleTabChange} className="w-full">
         <TabsList className="grid grid-cols-3 bg-sky-900 w-full">
           <TabsTrigger value="hourly" className="data-[state=active]:bg-amber-600 data-[state=active]:text-white">
             Hourly
           </TabsTrigger>
           <TabsTrigger value="daily" className="data-[state=active]:bg-amber-600 data-[state=active]:text-white">
-            Daily
+            24 Hours
           </TabsTrigger>
           <TabsTrigger value="alltime" className="data-[state=active]:bg-amber-600 data-[state=active]:text-white">
             All Time
@@ -321,7 +325,7 @@ export default function LeaderboardDisplay({ highlightInitials }: LeaderboardDis
         </TabsContent>
         <TabsContent value="daily" className="mt-2 w-full">
           <div className="flex justify-between items-center mb-2 w-full">
-            <h3 className="text-sm font-light tracking-wide text-sky-100">DAILY TOP SCORES</h3>
+            <h3 className="text-sm font-light tracking-wide text-sky-100">HOURLY PUZZLES, LAST 24 HOURS</h3>
             <button
               onClick={refreshLeaderboards}
               className="text-xs text-sky-300 hover:text-sky-100 flex items-center gap-1"
