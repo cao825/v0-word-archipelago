@@ -43,6 +43,8 @@ export interface PlayReport {
 }
 
 const MAX_LINES = 20
+/** Nothing on a page may hold a player longer than this, or the session would end without its evidence. */
+const LONGEST_WAIT_MS = 15_000
 const slug = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")
 const percentile = (sorted: number[], share: number) =>
   sorted.length === 0 ? 0 : Math.round(sorted[Math.floor((sorted.length - 1) * share)] * 10) / 10
@@ -64,6 +66,9 @@ export class PlayRecorder {
   /** Call before the first page load, so nothing at the start is missed. */
   static async start(page: Page, name: string): Promise<PlayRecorder> {
     const recorder = new PlayRecorder(page, name)
+    page.setDefaultTimeout(LONGEST_WAIT_MS)
+    // Replaced by finish(). A session that dies on the way is then in the report as one that broke, and not missing.
+    recorder.write({ outcome: "stopped before it could tell what happened", finished: false, facts: {} }, "none")
     page.on("pageerror", (error) => recorder.crashes.add(error.message))
     page.on("console", (message) => {
       if (message.type() === "error") recorder.consoleErrors.add(message.text())
@@ -116,6 +121,10 @@ export class PlayRecorder {
       const info = gl?.getExtension("WEBGL_debug_renderer_info")
       return gl && info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : "none"
     })
+    return this.write(result, renderer)
+  }
+
+  private write(result: Pick<PlaySession, "outcome" | "finished" | "facts">, renderer: string): PlaySession {
     const sorted = [...this.frames].sort((a, b) => a - b)
     const session: PlaySession = {
       name: this.name,

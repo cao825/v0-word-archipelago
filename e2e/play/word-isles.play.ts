@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test"
+import { expect, test, type Locator, type Page } from "@playwright/test"
 import { GAME_DURATION_SECONDS, MIN_WORD_LENGTH } from "../../lib/constants"
 import { hasWordStartingWith, validateWord } from "../../lib/services/dictionaryService"
 import { PlayRecorder } from "./recorder"
@@ -17,8 +17,9 @@ interface SeenIsland {
   links: string[]
 }
 
-/** Picks one island. False when the board does not offer it. */
-type Pick = (page: Page, island: number, first: boolean) => Promise<boolean>
+/** "ignored" is a fault: the board offered the island, the player picked it, and nothing happened. */
+type Picked = "picked" | "not offered" | "ignored"
+type Pick = (page: Page, island: number, first: boolean) => Promise<Picked>
 
 const board = (page: Page) => page.getByRole("group", { name: "Letter islands" })
 const score = async (page: Page) => Number(await page.getByTestId("score-value").textContent())
@@ -53,14 +54,17 @@ function wordsToTry(islands: SeenIsland[]): Map<string, number[][]> {
   return new Map([...words].sort(([a], [b]) => a.length - b.length || a.localeCompare(b)))
 }
 
-async function pickWord(page: Page, pick: Pick, ways: number[][]): Promise<boolean> {
+async function pickWord(page: Page, pick: Pick, ways: number[][]): Promise<Picked> {
+  let last: Picked = "not offered"
   for (const way of ways) {
-    let picked = true
-    for (const [position, island] of way.entries()) picked = picked && (await pick(page, island, position === 0))
-    if (picked) return true
+    for (const [position, island] of way.entries()) {
+      last = await pick(page, island, position === 0)
+      if (last !== "picked") break
+    }
+    if (last !== "not offered") return last
     await page.keyboard.press("Escape")
   }
-  return false
+  return last
 }
 
 /** The island to pick, or null when the board says that it can't come next. */
@@ -70,13 +74,16 @@ async function islandFor(page: Page, index: number, first: boolean) {
   return open ? island : null
 }
 
+const answerOf = async (island: Locator): Promise<Picked> =>
+  (await island.getAttribute("aria-pressed")) === "true" ? "picked" : "ignored"
+
 const pointAt = (press: (page: Page, x: number, y: number) => Promise<void>): Pick => async (page, index, first) => {
   const island = await islandFor(page, index, first)
   const box = await island?.boundingBox()
-  if (!box) return false
+  if (!island || !box) return "not offered"
   await press(page, box.x + box.width / 2, box.y + box.height / 2)
   await page.waitForTimeout(TAP_GAP_MS)
-  return true
+  return answerOf(island)
 }
 
 const tap = pointAt((page, x, y) => page.touchscreen.tap(x, y))
@@ -84,12 +91,12 @@ const click = pointAt((page, x, y) => page.mouse.click(x, y))
 
 const typeKeys: Pick = async (page, index, first) => {
   const island = await islandFor(page, index, first)
-  if (!island) return false
+  if (!island) return "not offered"
   // Walks there with the arrow keys, as a keyboard player must
   for (let step = 0; step < 30; step++) {
     if (await island.evaluate((button) => button === document.activeElement)) {
       await page.keyboard.press("Space")
-      return true
+      return answerOf(island)
     }
     const key = await island.evaluate((button) => {
       const from = document.activeElement?.getBoundingClientRect()
@@ -100,7 +107,7 @@ const typeKeys: Pick = async (page, index, first) => {
     })
     await page.keyboard.press(key)
   }
-  return false
+  return "ignored"
 }
 
 const players: { name: string; pick: Pick; submit: (page: Page) => Promise<void>; phone?: boolean }[] = [
@@ -152,11 +159,20 @@ for (const player of players) {
         const deadline = Date.now() + (GAME_DURATION_SECONDS + 20) * 1000
         const accepted: string[] = []
         const refused: string[] = []
+        const ignored: string[] = []
         for (const [word, ways] of words) {
           await page.waitForTimeout(THINKING_MS)
           if (Date.now() > deadline || (await results.isVisible())) break
           const before = await score(page)
-          if (!(await pickWord(page, player.pick, ways))) continue
+          const picked = await pickWord(page, player.pick, ways)
+          if (await results.isVisible()) break
+          if (picked === "ignored") {
+            ignored.push(word)
+            recorder.saw(`the board did not take a letter of "${word}"`)
+            if (ignored.length === 1) await recorder.shot(`the board did not take a letter of ${word}`)
+            await page.keyboard.press("Escape")
+          }
+          if (picked !== "picked") continue
           if (accepted.length === 0) await recorder.shot(`first word picked ${word}`)
           await player.submit(page)
           await page.waitForTimeout(500)
@@ -176,6 +192,7 @@ for (const player of players) {
 
         facts["words that scored"] = accepted.length
         facts["real words that did not score"] = refused.join(", ") || "none"
+        facts["words with a letter that the board did not take"] = ignored.join(", ") || "none"
         await results.waitFor({ timeout: Math.max(deadline - Date.now(), 15_000) })
         await page.waitForTimeout(1000)
         recorder.saw("the results opened")
