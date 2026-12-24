@@ -1,0 +1,80 @@
+- id: WORDISLES-T21
+  title: "leaderboard: the tab of the last 24 hours of hourly scores is no longer called Daily, and the board says it ranks the hourly puzzle"
+  repo: v0-word-archipelago
+  type: implement
+  status: queued
+  attempts: 0
+  origin: architect
+  verify: auto
+  priority: 1
+  risk: low
+  files:
+    - components/leaderboard-display.tsx
+    - __tests__/leaderboardLabels.test.tsx
+  design: |
+    The start screen offers an "Hourly" and a "Daily" puzzle (components/puzzle-mode-picker.tsx). The leaderboard
+    (components/leaderboard-display.tsx) has tabs "Hourly", "Daily" and "All Time", and its Daily tab is headed "DAILY
+    TOP SCORES". But only the hourly puzzle sends a score: components/game-over-modal.tsx opens ScoreSubmission only
+    when puzzleMode === "hourly", and the daily puzzle's result stays on the device (components/daily-result.tsx). The
+    API's daily timeframe (app/api/leaderboard/route.ts, readTopEntryIds) joins the last 24 hourly buckets. So the
+    "Daily" tab ranks 24 different hourly boards, never the daily puzzle. A daily player who opens it expects to see
+    how they ranked on today's daily puzzle, does not find their score, and compares it with scores from other boards.
+    1. The second TabsTrigger's text becomes "24 Hours". Its value stays "daily", so the request
+       (loadLeaderboard("daily")), the API, the highlight logic and the scroll refs do not change. The tab's heading
+       "DAILY TOP SCORES" becomes "HOURLY PUZZLES, LAST 24 HOURS". The Hourly and All Time tabs keep their names.
+    2. leaderboard-display.tsx exports one constant, LEADERBOARD_SCOPE = "Scores from the hourly puzzle. Your daily
+       puzzle results stay on this device." It renders {LEADERBOARD_SCOPE} once, as a small line above the tabs, at
+       all times (the outage note keeps its place and text).
+    3. __tests__/leaderboardLabels.test.tsx mounts LeaderboardDisplay with fetch mocked to an empty shared board, as
+       the "when it is up" block of __tests__/leaderboardOutage.test.tsx does (fake timers, the mount helpers from
+       __tests__/mount.ts). It expects the role=tab names to be exactly "Hourly", "24 Hours" and "All Time" (no tab
+       named "Daily"), and the page text to contain LEADERBOARD_SCOPE. Its test title is "WORDISLES-T21 the
+       leaderboard names its tabs by the scores they hold".
+    Do not change app/api/leaderboard/route.ts, lib/utils/leaderboardUtils.ts, components/score-submission.tsx,
+    components/game-over-modal.tsx, which puzzle may submit a score, the scoring or saved progress. Do not touch
+    components/puzzle-mode-picker.tsx: its Daily button names the daily puzzle correctly.
+    INVARIANT outage-note-kept: when the shared board is down, the leaderboard still says so and shows this device's scores.
+    INVARIANT daily-timeframe-kept: the 24 Hours tab still reads the API's daily timeframe.
+  acceptance:
+    - claim: "A player sees the leaderboard's tabs named for the scores they hold, with no Daily tab that leaves out the daily puzzle."
+      proof: "unit test: WORDISLES-T21 the leaderboard names its tabs by the scores they hold"
+    - claim: "The leaderboard renders the line that says it ranks the hourly puzzle."
+      proof: "grep: {LEADERBOARD_SCOPE} in components/leaderboard-display.tsx"
+    - claim: "invariant:outage-note-kept when the shared board is down, the leaderboard still says so and shows this device's scores."
+      kind: guard
+      proof: "unit test: says so and still shows this device's scores"
+    - claim: "invariant:daily-timeframe-kept the 24 Hours tab still reads the API's daily timeframe."
+      kind: guard
+      proof: "grep: loadLeaderboard(\"daily\") in components/leaderboard-display.tsx"
+  rationale: |
+    Roadmap goal 2, "A round that feels fair" (decided): "each leaderboard ranks scores from its own period." The
+    leaderboard's "Daily" tab does rank its own period, the last 24 hours, but its name says it ranks the daily puzzle,
+    which never reaches the leaderboard. This is text that misleads a user today (goal 1's daily puzzle player), so it
+    is filed on its own, under the exception for misleading text.
+    Source: https://github.com/craigoley/v0-word-archipelago/blob/HEAD/plan/roadmap.md
+    What the user notices: the leaderboard's tabs read "Hourly", "24 Hours" and "All Time", and a line above them says
+    the scores come from the hourly puzzle and that daily puzzle results stay on the device. A daily player no longer
+    looks for their score on a "Daily" board that cannot hold it, or compares it with scores from other boards.
+    Settled by lookup: is this already filed or decided? -> no; WORDISLES-T2 (merged, plan/tasks.d/) changed which
+      scores the hourly and daily boards read, not their names. No task in plan/tasks.d/ edits the tab labels, and
+      plan/tasks.yaml is empty.
+    Settled by lookup: can a daily puzzle score reach the leaderboard? -> no; components/game-over-modal.tsx shows
+      ScoreSubmission only when puzzleMode === "hourly", and the daily result is saved by
+      lib/utils/dailyStatsStorage.ts on the device.
+    Settled by lookup: what does the "Daily" tab hold? -> the union of the last 24 hourly buckets
+      (readTopEntryIds in app/api/leaderboard/route.ts), headed "DAILY TOP SCORES" (components/leaderboard-display.tsx).
+    Settled by lookup: should the daily puzzle get a leaderboard of its own instead? -> not decided; the roadmap names
+      no daily puzzle leaderboard, so this task only makes the names true and leaves that choice to the owner.
+    Settled by lookup: is goal 1 left? -> no; see WORDISLES-T13's rationale (shared boards, device streak and best
+      score, past days, random boards, no replay all exist; the streak shows on the start screen in
+      components/puzzle-mode-picker.tsx).
+    Settled by lookup: is goal 3 left? -> nothing found worth a task; key help (T10), How to Play before the round
+      (T15), the link rule (T16), next-pick marks (T7), time warnings (T20), the word list (T1), the share tool (T11)
+      and the single animation library (T13) are merged, and island buttons with live announcements exist
+      (components/island-buttons.tsx, components/game-board.tsx).
+    Settled by lookup: does a test name the "Daily" leaderboard tab? -> no; __tests__/dailyOnce.test.tsx clicks the
+      start screen's "Daily" puzzle button, which this task does not touch.
+    Settled by lookup: is a guard for the outage note already in main? -> yes; "says so and still shows this device's
+      scores" (__tests__/leaderboardOutage.test.tsx) mounts LeaderboardDisplay with the shared board down.
+    Settled by lookup: is this out of scope under "Not now"? -> no; it adds no service and no server data, and changes
+      neither scoring nor saved progress.
