@@ -7,10 +7,7 @@ import { nextPicks } from "../lib/services/boardNavigation"
 import gameReducer, { gameSlice, selectIsland, type Island } from "../lib/slices/gameSlice"
 import { mount, unmountAll } from "./mount"
 
-vi.mock("framer-motion", async (importOriginal) => ({
-  ...await importOriginal<typeof import("framer-motion")>(),
-  useReducedMotion: () => true,
-}))
+vi.mock("../lib/hooks/use-reduced-motion", () => ({ useReducedMotion: () => true }))
 
 const islands: Island[] = [
   { id: "c", letter: "C", position: { x: 100, y: 100 }, size: 30, connections: ["a"] },

@@ -12,10 +12,7 @@ vi.mock("@react-spring/web", () => {
   return { useSpring: () => ({}), animated: { div: "div" } }
 })
 
-vi.mock("framer-motion", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("framer-motion")>()),
-  useReducedMotion: () => true,
-}))
+vi.mock("../lib/hooks/use-reduced-motion", () => ({ useReducedMotion: () => true }))
 
 const islands: Island[] = [
   { id: "c", letter: "C", position: { x: 100, y: 100 }, size: 30, connections: ["a"] },
