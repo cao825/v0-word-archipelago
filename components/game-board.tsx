@@ -68,6 +68,10 @@ import { IslandFeedback } from "./island-feedback"
 const GameOverModal = lazy(() => import("./game-over-modal"))
 const MobileSettingsSheet = lazy(() => import("./mobile-settings-sheet"))
 
+/** Shown on the start screen when this hour's puzzle was already finished. */
+export const FINISHED_HOUR_NOTICE =
+  "You have finished this hour's puzzle. Press Start to see your result, or choose another puzzle."
+
 export default function GameBoard() {
   const dispatch = useAppDispatch()
 
@@ -117,6 +121,9 @@ export default function GameBoard() {
   const gameAreaRef = useRef<HTMLDivElement>(null)
   const lastFoundWordRef = useRef<string>("")
   const lastScoreRef = useRef<number>(0)
+  // Whether the page went back to a round when it opened, and the puzzle that the start screen's finished notice is for
+  const openedRoundRef = useRef(false)
+  const finishedNoticeForRef = useRef<string | null>(null)
   const currentWordRef = useRef<string>("")
   const prevCompletedObjectivesCountRef = useRef<number>(0)
 
@@ -219,11 +226,33 @@ export default function GameBoard() {
     // The page may have closed before the server answered, and without its answer the score is not shared
     if (saved.mode === "hourly" && !isOver(saved)) noteRoundStart(saved.puzzleId)
     setRound((previous) => previous + 1)
+    openedRoundRef.current = true
     lastScoreRef.current = saved.score
     prevCompletedObjectivesCountRef.current = saved.completedObjectives.length
   }
 
   useSavedRound(handleOpenRound)
+
+  // The notice belongs to the puzzle it was set for: when the next hour's board comes in, it goes.
+  // Declared before the check below, so that it does not see the id that check has just recorded.
+  useEffect(() => {
+    if (finishedNoticeForRef.current !== null && finishedNoticeForRef.current !== puzzleDate) {
+      finishedNoticeForRef.current = null
+      setPickerNotice((notice) => (notice === FINISHED_HOUR_NOTICE ? "" : notice))
+    }
+  }, [puzzleDate])
+
+  // The page-open check of useSavedRound has run by now. A finished round is not resumed, so
+  // when it did not open a round and this hour's puzzle is finished, say so before Start.
+  useEffect(() => {
+    if (openedRoundRef.current) return
+    const hourId = currentPuzzleId("hourly")
+    if (loadRounds()[hourId]?.finished) {
+      finishedNoticeForRef.current = hourId
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- One-time check when the page opens, in the same effect pass as the saved-round check.
+      setPickerNotice(FINISHED_HOUR_NOTICE)
+    }
+  }, [])
 
   // No board is played again once its answers were shown: go back to its round if
   // there is one. Returns false when the player may still play it.
@@ -302,7 +331,7 @@ export default function GameBoard() {
     handleResetGameAfterReview()
     dispatch(setPuzzleMode("hourly"))
     if (loadRounds()[currentPuzzleId("hourly")]) {
-      setPickerNotice("You have finished this hour's puzzle. Press Start to see your result, or choose another puzzle.")
+      setPickerNotice(FINISHED_HOUR_NOTICE)
     }
   }
 
