@@ -3,7 +3,7 @@ import { act } from "react"
 import { Provider } from "react-redux"
 import GameBoard from "../components/game-board"
 import { canStepTo, islandsAlong, swipeTo, type Crossing } from "../lib/services/swipe"
-import gameReducer, { gameSlice, tickTimer, type Island } from "../lib/slices/gameSlice"
+import gameReducer, { gameSlice, startGame, tickTimer, type Island } from "../lib/slices/gameSlice"
 import { generateIslands } from "../lib/utils/islandGenerator"
 import { isOnTheWay } from "../lib/utils/linkGeometry"
 import { seedRandom } from "../lib/utils/seedRandom"
@@ -69,6 +69,29 @@ async function startRound(board = islands) {
   }
 }
 
+/** The board that the game itself puts on for an hour of 2026-12-24, when links still ran over islands. */
+function hourlyBoard(hour: string): Island[] {
+  const clock = vi.spyOn(Date, "now").mockReturnValue(Date.parse(`2026-12-24T${hour}:00:00Z`))
+  const game = gameReducer(undefined, startGame())
+  clock.mockRestore()
+  expect(game.gameTimestamp).toBe(`2026-12-24-${hour}`)
+  return game.islands
+}
+
+const spell = (board: readonly Island[], ids: string[]) =>
+  ids.map((id) => board.find((island) => island.id === id)?.letter).join("")
+
+const idsAlong = (board: Island[], from: string, to: string) =>
+  islandsAlong(board, at(from, board), at(to, board)).map(({ id }) => id)
+
+/** Starts a round and swipes straight from each island to the next, without letting go. */
+async function swipeOver(board: Island[], [first, ...others]: string[]) {
+  const round = await startRound(board)
+  await round.press(at(first, board))
+  for (const id of others) await round.move(at(id, board))
+  return round
+}
+
 beforeEach(() => window.localStorage.clear())
 afterEach(() => {
   unmountAll()
@@ -95,6 +118,18 @@ describe("spelling a word with one swipe", () => {
     await twice.release(at("t", crossedTwice))
 
     expect(twice.game().foundWords).toEqual(["cat"])
+
+    // The same on a board that was played: U to D and D to O both run over a T that is linked to all three
+    const board = hourlyBoard("01")
+    const [u, d, o, passed] = ["island-6", "island-10", "island-9", "island-2"]
+    expect(spell(board, [u, d, o, passed])).toBe("UDOT")
+    expect(idsAlong(board, u, d)).toEqual([u, passed, d])
+    expect(idsAlong(board, d, o)).toEqual([d, passed, o])
+    const played = await swipeOver(board, [u, d, o])
+    expect(played.game().selectedIslands).toEqual([u, d, o])
+    await played.release(at(o, board))
+
+    expect(played.game().foundWords).toEqual(["udo"])
   })
 
   it("a swipe along a link that runs over another island leaves that island out", async () => {
@@ -117,6 +152,17 @@ describe("spelling a word with one swipe", () => {
     await round.release(at("t"))
 
     expect(round.game().foundWords).toEqual(["cat"])
+
+    // The same on a board that was played: A to S runs over another linked S, and "hass" is a word too
+    const board = hourlyBoard("02")
+    const [h, a, s, passed] = ["island-12", "island-3", "island-11", "island-2"]
+    expect(spell(board, [h, a, passed, s])).toBe("HASS")
+    expect(idsAlong(board, a, s)).toEqual([a, passed, s])
+    const played = await swipeOver(board, [h, a, s])
+    expect(played.game().selectedIslands).toEqual([h, a, s])
+    await played.release(at(s, board))
+
+    expect(played.game().foundWords).toEqual(["has"])
   })
 
   it("an island on a link keeps its letter when the finger stops on it", async () => {
@@ -157,6 +203,22 @@ describe("spelling a word with one swipe", () => {
     await release(at("c"))
 
     expect(game()).toMatchObject({ selectedIslands: [], foundWords: [], invalidSubmission: false })
+
+    // The same on a board that was played: the way back from T to S runs over an E that is linked to T
+    const board = hourlyBoard("07")
+    const [e, a, s, t, passed] = ["island-6", "island-4", "island-0", "island-10", "island-5"]
+    expect(spell(board, [e, a, s, t, passed])).toBe("EASTE")
+    expect(idsAlong(board, t, s)).toEqual([t, passed, s])
+    const played = await swipeOver(board, [e, a, s, t])
+    expect(played.game().selectedIslands).toEqual([e, a, s, t])
+    await played.move(at(s, board))
+    expect(played.game().selectedIslands).toEqual([e, a, s])
+    await played.move(at(a, board))
+    expect(played.game().selectedIslands).toEqual([e, a])
+    await played.move(at(e, board))
+    await played.release(at(e, board))
+
+    expect(played.game()).toMatchObject({ selectedIslands: [], foundWords: [], invalidSubmission: false })
   })
 
   it("a link that runs over the letter before keeps the last one", async () => {
