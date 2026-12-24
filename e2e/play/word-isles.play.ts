@@ -19,7 +19,19 @@ interface SeenIsland {
 
 /** "ignored" is a fault: the board offered the island, the player picked it, and nothing happened. */
 type Picked = "picked" | "not offered" | "ignored"
-type Pick = (page: Page, island: number, first: boolean) => Promise<Picked>
+type PickIsland = (page: Page, island: number, first: boolean) => Promise<Picked>
+type Press = (page: Page, button: Locator) => Promise<void>
+
+/** Everything a player does in the game goes through these, so each uses only their own kind of input. */
+interface Player {
+  name: string
+  input: "touch" | "mouse" | "keyboard"
+  press: Press
+  pick: PickIsland
+  submit: (page: Page) => Promise<void>
+  clear: (page: Page) => Promise<void>
+  phone?: boolean
+}
 
 const board = (page: Page) => page.getByRole("group", { name: "Letter islands" })
 const score = async (page: Page) => Number(await page.getByTestId("score-value").textContent())
@@ -54,15 +66,15 @@ function wordsToTry(islands: SeenIsland[]): Map<string, number[][]> {
   return new Map([...words].sort(([a], [b]) => a.length - b.length || a.localeCompare(b)))
 }
 
-async function pickWord(page: Page, pick: Pick, ways: number[][]): Promise<Picked> {
+async function pickWord(page: Page, player: Player, ways: number[][]): Promise<Picked> {
   let last: Picked = "not offered"
   for (const way of ways) {
     for (const [position, island] of way.entries()) {
-      last = await pick(page, island, position === 0)
+      last = await player.pick(page, island, position === 0)
       if (last !== "picked") break
     }
     if (last !== "not offered") return last
-    await page.keyboard.press("Escape")
+    await player.clear(page)
   }
   return last
 }
@@ -77,7 +89,7 @@ async function islandFor(page: Page, index: number, first: boolean) {
 const answerOf = async (island: Locator): Promise<Picked> =>
   (await island.getAttribute("aria-pressed")) === "true" ? "picked" : "ignored"
 
-const pointAt = (press: (page: Page, x: number, y: number) => Promise<void>): Pick => async (page, index, first) => {
+const pointAt = (press: (page: Page, x: number, y: number) => Promise<void>): PickIsland => async (page, index, first) => {
   const island = await islandFor(page, index, first)
   const box = await island?.boundingBox()
   if (!island || !box) return "not offered"
@@ -89,7 +101,7 @@ const pointAt = (press: (page: Page, x: number, y: number) => Promise<void>): Pi
 const tap = pointAt((page, x, y) => page.touchscreen.tap(x, y))
 const click = pointAt((page, x, y) => page.mouse.click(x, y))
 
-const typeKeys: Pick = async (page, index, first) => {
+const typeKeys: PickIsland = async (page, index, first) => {
   const island = await islandFor(page, index, first)
   if (!island) return "not offered"
   // Walks there with the arrow keys, as a keyboard player must
@@ -110,16 +122,48 @@ const typeKeys: Pick = async (page, index, first) => {
   return "ignored"
 }
 
-const players: { name: string; pick: Pick; submit: (page: Page) => Promise<void>; phone?: boolean }[] = [
+/** Walks to a button with Tab and presses it with Enter. */
+const pressByKeys: Press = async (page, button) => {
+  await button.waitFor()
+  for (let step = 0; step < 30; step++) {
+    if (await button.evaluate((element) => element === document.activeElement)) return page.keyboard.press("Enter")
+    await page.keyboard.press("Tab")
+  }
+  throw new Error(`the keyboard cannot reach ${button}`)
+}
+
+/** A player with a finger or a mouse submits and clears with the buttons under the board. */
+function pointing(press: Press): Pick<Player, "press" | "submit" | "clear"> {
+  return {
+    press,
+    submit: (page) => press(page, page.getByRole("button", { name: "Submit word" })),
+    clear: async (page) => {
+      const button = page.getByRole("button", { name: "Clear selection" })
+      // Disabled while nothing is picked, and a player doesn't press it then
+      if (await button.isEnabled()) await press(page, button)
+    },
+  }
+}
+
+const players: Player[] = [
+  { name: "phone, touch", input: "touch", phone: true, pick: tap, ...pointing((_, button) => button.tap()) },
+  { name: "computer, mouse", input: "mouse", pick: click, ...pointing((_, button) => button.click()) },
   {
-    name: "phone, touch",
-    phone: true,
-    pick: tap,
-    submit: (page) => page.getByRole("button", { name: "Submit word" }).tap(),
+    name: "computer, keyboard only",
+    input: "keyboard",
+    press: pressByKeys,
+    pick: typeKeys,
+    submit: (page) => page.keyboard.press("Enter"),
+    clear: (page) => page.keyboard.press("Escape"),
   },
-  { name: "computer, mouse", pick: click, submit: (page) => page.getByRole("button", { name: "Submit word" }).click() },
-  { name: "computer, keyboard only", pick: typeKeys, submit: (page) => page.keyboard.press("Enter") },
 ]
+
+/** True once the results are up. They load a moment after the board has gone. */
+const opens = (results: Locator) =>
+  results.waitFor({ timeout: 5000 }).then(
+    () => true,
+    () => false,
+  )
 
 for (const player of players) {
   test.describe(player.name, () => {
@@ -135,6 +179,14 @@ for (const player of players) {
       let outcome = "could not start a round"
       let finished = false
       let leaderboardWrites = 0
+      // What the page itself was given: "touch", "mouse" or "keyboard"
+      const inputs = new Set<string>()
+      await page.exposeFunction("sawInput", (input: string) => void inputs.add(input))
+      await page.addInitScript(() => {
+        const saw = (input: string) => (window as unknown as { sawInput: (input: string) => void }).sawInput(input)
+        addEventListener("keydown", () => saw("keyboard"), true)
+        addEventListener("pointerdown", (event) => saw(event.pointerType), true)
+      })
       // Never touches a real leaderboard: the answer is an empty board, and a sent score stays here
       await page.route("**/api/leaderboard**", (route) => {
         if (route.request().method() !== "GET") leaderboardWrites++
@@ -146,7 +198,7 @@ for (const player of players) {
         const start = page.getByRole("button", { name: "Start Game" })
         await start.waitFor()
         await recorder.shot("start screen")
-        await start.press("Enter")
+        await player.press(page, start)
         await board(page).waitFor()
         recorder.saw("the round began")
         outcome = "started a round and did not reach the results"
@@ -163,31 +215,37 @@ for (const player of players) {
         for (const [word, ways] of words) {
           await page.waitForTimeout(THINKING_MS)
           if (Date.now() > deadline || (await results.isVisible())) break
-          const before = await score(page)
-          const picked = await pickWord(page, player.pick, ways)
-          if (await results.isVisible()) break
-          if (picked === "ignored") {
-            ignored.push(word)
-            recorder.saw(`the board did not take a letter of "${word}"`)
-            if (ignored.length === 1) await recorder.shot(`the board did not take a letter of ${word}`)
-            await page.keyboard.press("Escape")
+          try {
+            const before = await score(page)
+            const picked = await pickWord(page, player, ways)
+            if (await results.isVisible()) break
+            if (picked === "ignored") {
+              ignored.push(word)
+              recorder.saw(`the board did not take a letter of "${word}"`)
+              if (ignored.length === 1) await recorder.shot(`the board did not take a letter of ${word}`)
+              await player.clear(page)
+            }
+            if (picked !== "picked") continue
+            if (accepted.length === 0) await recorder.shot(`first word picked ${word}`)
+            await player.submit(page)
+            await page.waitForTimeout(500)
+            if (await results.isVisible()) break
+            const after = await score(page)
+            if (after > before) {
+              accepted.push(word)
+              recorder.saw(`"${word}" scored ${after - before}, total ${after}`)
+              if (accepted.length === 1) await recorder.shot("just after the first word scored")
+            } else {
+              refused.push(word)
+              recorder.saw(`"${word}" did not score`)
+              await player.clear(page)
+            }
+            facts["score"] = after
+          } catch (error) {
+            // The clock can run out during any step of a turn, which takes the board and the score away
+            if (!(await opens(results))) throw error
+            break
           }
-          if (picked !== "picked") continue
-          if (accepted.length === 0) await recorder.shot(`first word picked ${word}`)
-          await player.submit(page)
-          await page.waitForTimeout(500)
-          if (await results.isVisible()) break
-          const after = await score(page)
-          if (after > before) {
-            accepted.push(word)
-            recorder.saw(`"${word}" scored ${after - before}, total ${after}`)
-            if (accepted.length === 1) await recorder.shot("just after the first word scored")
-          } else {
-            refused.push(word)
-            recorder.saw(`"${word}" did not score`)
-            await page.keyboard.press("Escape")
-          }
-          facts["score"] = after
         }
 
         facts["words that scored"] = accepted.length
@@ -199,7 +257,7 @@ for (const player of players) {
         await recorder.shot("the round is over")
         const skip = page.getByRole("button", { name: "Skip" })
         if (await skip.isVisible()) {
-          await skip.click()
+          await player.press(page, skip)
           await page.waitForTimeout(1000)
           await recorder.shot("the results")
         }
@@ -218,6 +276,8 @@ for (const player of players) {
         // Everything else is written down for the fleet to judge. Only a game that can't be played fails.
         expect(session.crashes, "uncaught errors").toEqual([])
         expect(session.finished, session.outcome).toBe(true)
+        // A round with some other input in it did not test what the player's name says
+        expect([...inputs], "the kinds of input this player used").toEqual([player.input])
       }
     })
   })
