@@ -33,25 +33,40 @@ export function canStepTo(islands: readonly Island[], path: readonly string[], i
   return islands.find((island) => island.id === path.at(-1))?.connections.includes(id) ?? false
 }
 
-/**
- * The path that a swipe meant. Links keep clear of other islands, but a finger that strays
- * from one can pick up the letter beside it. If the letters make no word, leave out as few
- * of such islands as it takes to make one. Without one, the path stays as it was swiped.
- */
-export function meantPath(islands: readonly Island[], path: string[], isWord: (word: string) => boolean): string[] {
-  const byId = new Map(islands.map((island) => [island.id, island]))
-  const spells = (ids: string[]) => isWord(ids.map((id) => byId.get(id)?.letter ?? "").join(""))
+/** An island that changed the path during a swipe. */
+export interface Crossing {
+  island: string
+  /** The path as it was before the finger reached the island. */
+  from: readonly string[]
+  /** The finger stopped on the island, so it means its letter. */
+  isMeant: boolean
+}
 
-  let paths = [path]
-  while (paths.length > 0) {
-    const word = paths.find(spells)
-    if (word) return word
-    paths = paths.flatMap((ids) =>
-      ids.flatMap((id, index) => {
-        const [from, passed, to] = [byId.get(ids[index - 1]), byId.get(id), byId.get(ids[index + 1])]
-        return from && passed && to && isOnTheWay(from, passed, to) ? [ids.filter((other) => other !== id)] : []
-      }),
-    )
-  }
-  return path
+/**
+ * The path once a swipe reaches an island. Older boards have links that run over other
+ * islands, and a finger on such a link adds or takes off their letters. When it gets to
+ * the far end, all that it did on the way is undone. An island that the finger stopped
+ * on stays, unless the path can't go on from it. Returns the same path when nothing changes.
+ */
+export function swipeTo(
+  islands: readonly Island[],
+  path: readonly string[],
+  crossings: readonly Crossing[],
+  id: string,
+): readonly string[] {
+  if (id === path.at(-1)) return path
+  const byId = new Map(islands.map((island) => [island.id, island]))
+  const to = byId.get(id)!
+  const isStuck = !canStepTo(islands, path, id)
+  const start = crossings.find(({ from }, index) => {
+    const near = byId.get(from.at(-1) ?? "")
+    if (!near || !canStepTo(islands, from, id)) return false
+    return crossings
+      .slice(index)
+      .every(({ island, isMeant }) => (isStuck || !isMeant) && isOnTheWay(near, byId.get(island)!, to))
+  })
+
+  const from = start?.from ?? path
+  if (!canStepTo(islands, from, id)) return path
+  return id === from.at(-2) ? from.slice(0, -1) : [...from, id]
 }

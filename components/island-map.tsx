@@ -7,9 +7,8 @@ import { useAppDispatch, useAppSelector, useAppStore } from "@/lib/hooks/hooks"
 import { useReducedMotion } from "@/lib/hooks/use-reduced-motion"
 import { BOARD_SIZE, MIN_WORD_LENGTH } from "@/lib/constants"
 import { nextPicks } from "@/lib/services/boardNavigation"
-import { validateWord } from "@/lib/services/dictionaryService"
-import { canStepTo, islandAt, islandsAlong, meantPath } from "@/lib/services/swipe"
-import { isOnTheWay, type Point } from "@/lib/utils/linkGeometry"
+import { canStepTo, islandAt, islandsAlong, swipeTo, type Crossing } from "@/lib/services/swipe"
+import type { Point } from "@/lib/utils/linkGeometry"
 import {
   clearInvalidIslandSelection,
   resetInvalidSubmission,
@@ -67,6 +66,10 @@ export function boardMotion(invalidSubmission: boolean, successfulSubmission: bo
 const REFUSED_MARK_MS = 500
 /** Two taps on the last island within this time submit the word. */
 const DOUBLE_TAP_MS = 300
+/** A swiping finger that stays this long on an island means its letter. */
+const PAUSE_MS = 250
+/** How far a finger may tremble and still count as staying, in board units. */
+const PAUSE_SLOP = 10
 
 /** One finger or mouse button, from its press to its release. */
 interface Gesture {
@@ -77,6 +80,12 @@ interface Gesture {
   /** An island that was pressed but can't be added. A swipe from it starts a new word; a tap on it is refused. */
   waiting: string | null
   isSwipe: boolean
+  /** The islands that changed the path during this swipe. */
+  crossings: Crossing[]
+  /** The path as the swipe last left it. Another one means that a key or a button changed it. */
+  left: string[]
+  /** Where the finger last came to rest, and when. */
+  rest: { at: Point; since: number }
 }
 
 export default function IslandMap({
@@ -204,9 +213,38 @@ export default function IslandMap({
       over: island?.id ?? null,
       waiting: island && !canPick ? island.id : null,
       isSwipe: false,
+      crossings: [],
+      left: currentPath(),
+      rest: { at, since: event.timeStamp },
     }
     // Keep the swipe when it leaves the board
     event.currentTarget.setPointerCapture?.(event.pointerId)
+  }
+
+  /** Takes the swipe on to an island. */
+  const swipeOn = (gesture: Gesture, id: string) => {
+    let path = currentPath()
+    if (path !== gesture.left) gesture.crossings = []
+    const next = swipeTo(islands, path, gesture.crossings, id)
+    if (next !== path) {
+      gesture.crossings.push({ island: id, from: path, isMeant: false })
+      // The store takes letters off and adds them one at a time
+      while (!path.every((kept, index) => next[index] === kept)) {
+        pick(path.at(-2)!)
+        path = currentPath()
+      }
+      next.slice(path.length).forEach(pick)
+    }
+    gesture.left = currentPath()
+  }
+
+  /** Notes a finger that stayed where it was long enough to mean the island under it. */
+  const notePause = ({ rest, crossings }: Gesture, at: Point, time: number) => {
+    if (time - rest.since >= PAUSE_MS) {
+      const id = islandAt(islands, rest.at)?.id
+      for (const crossing of crossings) if (crossing.island === id) crossing.isMeant = true
+    }
+    if (Math.hypot(at.x - rest.at.x, at.y - rest.at.y) > PAUSE_SLOP) Object.assign(rest, { at, since: time })
   }
 
   const handlePointerMove = (event: React.PointerEvent<HTMLCanvasElement>) => {
@@ -222,6 +260,7 @@ export default function IslandMap({
 
     for (const sample of samples.length > 0 ? samples : [event]) {
       const at = toBoard(sample, canvas)
+      notePause(gesture, at, sample.timeStamp)
       for (const island of islandsAlong(islands, gesture.at, at)) {
         if (island.id === gesture.over) continue
         gesture.over = island.id
@@ -233,18 +272,9 @@ export default function IslandMap({
             dispatch(resetSelection())
             pick(gesture.waiting)
           }
+          gesture.left = currentPath()
         }
-        const path = currentPath()
-        if (canStepTo(islands, path, island.id)) {
-          pick(island.id)
-          continue
-        }
-        // The last island was only on the way here, and there is no going on from it
-        const [from, passed] = path.slice(-2).map((id) => islands.find((other) => other.id === id))
-        if (from && passed && !path.includes(island.id) && isOnTheWay(from, passed, island)) {
-          pick(from.id)
-          pick(island.id)
-        }
+        swipeOn(gesture, island.id)
       }
       gesture.at = at
     }
@@ -252,22 +282,17 @@ export default function IslandMap({
   }
 
   /** Letting go sends the word. Going back until it is too short to be one takes it back. */
-  const finishSwipe = ({ at }: Gesture) => {
+  const finishSwipe = (gesture: Gesture) => {
     // A swipe that stops on an island's shore means that island
-    const end = islandAt(islands, at)
-    if (end && end.id !== currentPath().at(-2) && canStepTo(islands, currentPath(), end.id)) pick(end.id)
+    const end = islandAt(islands, gesture.at)
+    if (end && end.id !== gesture.over && end.id !== currentPath().at(-2)) swipeOn(gesture, end.id)
 
     const path = currentPath()
     if (path.length < MIN_WORD_LENGTH) {
       dispatch(resetSelection())
       return
     }
-    const meant = meantPath(islands, path, validateWord)
-    if (meant !== path) {
-      dispatch(resetSelection())
-      meant.forEach(pick)
-    }
-    onSubmitWord(meant)
+    onSubmitWord(path)
   }
 
   const handlePointerUp = (event: React.PointerEvent<HTMLCanvasElement>) => {

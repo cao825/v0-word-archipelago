@@ -10,8 +10,8 @@ import { PlayRecorder } from "./recorder"
 const THINKING_MS = 3500
 /** Slower than the 300 ms in which two taps on one island submit the word. */
 const TAP_GAP_MS = 350
-/** How long a finger that swipes takes over each letter. */
-const SWIPE_GAP_MS = 120
+/** How long a finger that swipes stays on each letter: long enough to mean it, on a link that runs over another. */
+const SWIPE_GAP_MS = 300
 const LONGEST_WORD = 6
 /** The hour makes the puzzle, so a player that always starts at this time gets the same one, and two plays can be compared. */
 const SAME_PUZZLE_AT = Date.parse("2026-12-24T15:05:00Z")
