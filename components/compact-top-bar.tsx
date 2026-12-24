@@ -26,6 +26,14 @@ interface CompactTopBarProps {
   bonusWords?: string[] // Add bonusWords prop
 }
 
+/** What a screen reader says as the clock runs low; empty until under a minute is left. */
+export function timeWarning(seconds: number): string {
+  if (seconds < 10) return "Less than 10 seconds left"
+  if (seconds < 30) return "Less than 30 seconds left"
+  if (seconds < 60) return "Less than a minute left"
+  return ""
+}
+
 export default function CompactTopBar({
   score,
   timeLeft,
@@ -272,6 +280,9 @@ export default function CompactTopBar({
               <span className="text-white text-base font-medium tabular-nums tracking-tight">
                 {formatTime(timeLeft)}
               </span>
+            </div>
+            <div aria-live="polite" className="sr-only">
+              {timeWarning(timeLeft)}
             </div>
           </div>
         </div>
