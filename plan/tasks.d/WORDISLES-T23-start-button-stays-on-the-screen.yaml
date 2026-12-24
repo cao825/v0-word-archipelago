@@ -2,7 +2,8 @@
   title: "start screen: the Start button stays at the bottom of the screen on a computer, not below the board"
   repo: v0-word-archipelago
   type: implement
-  status: queued
+  status: blocked
+  retirement: withdrawn  # already fixed: PR 227 (cf86622) merged after the play this task argues from (commit bbf3ee9); a play at cf86622 shows the Start button on a 1280x800 screen
   attempts: 0
   origin: architect
   verify: auto
