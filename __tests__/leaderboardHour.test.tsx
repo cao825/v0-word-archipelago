@@ -18,7 +18,7 @@ const createStore = () =>
     reducer: {
       game: (state: GameState | undefined, action: UnknownAction): GameState =>
         action.type === LAST_SECOND
-          ? { ...state!, score: 80, foundWords: ["shes"], timeLeft: 1 }
+          ? { ...state!, score: 80, foundWords: ["shes"], timeLeft: 1, roundEndsAt: state!.roundEndsAt && Date.now() }
           : gameReducer(state, action),
     },
   })

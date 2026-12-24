@@ -9,7 +9,7 @@ import { saveDailyResult } from "../utils/dailyStatsStorage"
 import { currentPuzzleId } from "../utils/puzzleClock"
 
 /**
- * Keeps rounds on this device, returns to a day's round after a reload, and copies
+ * Keeps rounds on this device, returns to a running round after a reload, and copies
  * rounds between open tabs, so that no board is played again once its answers were shown.
  *
  * @param onResume called with a round that the player was in when the page closed
@@ -29,7 +29,7 @@ export function useSavedRound(onResume: (round: SavedRound) => void) {
       }
     }
 
-    const unfinished = roundToResume(rounds, currentPuzzleId("daily"))
+    const unfinished = roundToResume(rounds, [currentPuzzleId("daily"), currentPuzzleId("hourly")])
     if (unfinished) onResume(unfinished)
   })
 

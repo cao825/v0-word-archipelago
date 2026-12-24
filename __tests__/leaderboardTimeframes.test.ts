@@ -1,5 +1,7 @@
 import { GET, POST } from "../app/api/leaderboard/route"
 import { hourBucketKey } from "../lib/redis/client"
+import { newRoundTicket, ROUND_COOKIE, writeRoundTicket } from "../lib/server/roundTicket"
+import { currentPuzzleId } from "../lib/utils/puzzleClock"
 
 // A small in-memory Redis with only the commands the route sends
 const store = vi.hoisted(() => {
@@ -14,6 +16,8 @@ const store = vi.hoisted(() => {
   const zadd = (key: string, { score, member }: { score: number; member: string }) =>
     void sets.set(key, (sets.get(key) ?? new Map()).set(member, score))
 
+  const flags = new Set<string>()
+
   return {
     sets,
     hash,
@@ -23,6 +27,8 @@ const store = vi.hoisted(() => {
       zrange: vi.fn(async (key: string, start: number, stop: number) => ranked([key]).reverse().slice(start, stop + 1)),
       zunion: vi.fn(async (_count: number, keys: string[]) => ranked(keys)),
       hmget: vi.fn(async (_key: string, ...ids: string[]) => Object.fromEntries(ids.map((id) => [id, hash[id] ?? null]))),
+      set: vi.fn(async (key: string) => (flags.has(key) ? null : (flags.add(key), "OK"))),
+      del: vi.fn(async (key: string) => Number(flags.delete(key))),
       multi: () => {
         const queue: (() => void)[] = []
         const add = (run: () => void) => (queue.push(run), transaction)
@@ -57,7 +63,10 @@ const NOW = Date.UTC(2026, 11, 22, 14, 30)
 
 const save = async (player_initials: string, score: number, timestamp?: string) => {
   const body = JSON.stringify({ player_initials, score, words_found: 1, objectives_completed: 0, timestamp })
-  const response = await POST(new Request("https://example.test/api/leaderboard", { method: "POST", body }))
+  // A new player each time, whose round of this hour's puzzle has just ended
+  const ticket = writeRoundTicket(newRoundTicket(currentPuzzleId("hourly"), Date.now() - 120_000))
+  const headers = { cookie: `${ROUND_COOKIE}=${ticket}` }
+  const response = await POST(new Request("https://example.test/api/leaderboard", { method: "POST", body, headers }))
   expect(response.status).toBe(200)
 }
 
@@ -68,6 +77,7 @@ const board = async (timeframe: string): Promise<string[]> => {
 
 describe("leaderboard timeframes", () => {
   beforeEach(() => {
+    vi.stubEnv("KV_REST_API_TOKEN", "test-token")
     vi.useFakeTimers()
     vi.setSystemTime(NOW)
     vi.spyOn(console, "log").mockImplementation(() => {})
@@ -77,6 +87,7 @@ describe("leaderboard timeframes", () => {
   afterEach(() => {
     vi.useRealTimers()
     vi.restoreAllMocks()
+    vi.unstubAllEnvs()
   })
 
   it("WORDISLES-T2 a score outside the all-time top 100 shows on the hourly board", async () => {

@@ -74,7 +74,7 @@ it("WORDISLES-T8 the results screen lists the longest words on this board", asyn
     await vi.dynamicImportSettled()
   })
 
-  const heading = "Longest words on this board"
+  const heading = "Long words on this board"
   await vi.waitFor(() => expect(findButton("Submit Score")).toBeDefined(), { timeout: 5_000 })
   expect(pageText()).not.toContain(heading)
   await click("Skip")
@@ -84,9 +84,9 @@ it("WORDISLES-T8 the results screen lists the longest words on this board", asyn
   const rows = [...section!.querySelectorAll("li")]
   expect(rows.map((row) => [...row.children].map((item) => item.textContent))).toEqual([
     ["CARES", "5 letters"],
-    ["SERAC", "5 letters"],
     ["ARES", "4 letters"],
     ["CARE", "4 letters", "found"],
+    ["SERAC", "5 letters"],
     ["SERA", "4 letters"],
   ])
 

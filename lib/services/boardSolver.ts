@@ -32,16 +32,22 @@ export function findBoardWords(islands: Island[]): string[] {
   return [...words]
 }
 
+/**
+ * The longest words on the board, those a player is likely to know first. The rest only
+ * fill the places that are left. The shortest words count as the rest: everyone finds ARE.
+ */
 export function longestBoardWords(
   islands: Island[],
   foundWords: string[],
   count: number,
+  isFamiliar: (word: string) => boolean = () => true,
 ): { word: string; found: boolean }[] {
   const found = new Set(foundWords.map((word) => word.toLowerCase()))
 
   return findBoardWords(islands)
     .filter((word) => word.length >= MIN_WORD_LENGTH)
-    .sort((a, b) => b.length - a.length || a.localeCompare(b))
+    .map((word) => ({ word, known: Number(word.length > MIN_WORD_LENGTH && isFamiliar(word)) }))
+    .sort((a, b) => b.known - a.known || b.word.length - a.word.length || a.word.localeCompare(b.word))
     .slice(0, count)
-    .map((word) => ({ word, found: found.has(word) }))
+    .map(({ word }) => ({ word, found: found.has(word) }))
 }

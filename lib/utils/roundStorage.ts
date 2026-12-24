@@ -1,5 +1,5 @@
 import { PAST_DAYS_SHOWN } from "../constants"
-import { isSavedRound, type SavedRound } from "../services/savedRound"
+import { isOver, isSavedRound, type SavedRound } from "../services/savedRound"
 import { currentPuzzleId, pastDailyIds } from "./puzzleClock"
 
 export const ROUNDS_KEY = "wordArchipelago_dailyRound"
@@ -23,8 +23,9 @@ export function saveRound(round: SavedRound): void {
   // "" sorts before every day, so nothing is dropped if the list were ever empty
   const oldestDay = pastDailyIds(PAST_DAYS_SHOWN).at(-1) ?? ""
   const hour = currentPuzzleId("hourly")
-  const rounds = Object.entries({ ...loadRounds(), [round.puzzleId]: round }).filter(([id, { mode }]) =>
-    mode === "hourly" ? id === hour : id >= oldestDay,
+  const rounds = Object.entries({ ...loadRounds(), [round.puzzleId]: round }).filter(([id, saved]) =>
+    // A round started just before the hour turned is still being played
+    saved.mode === "hourly" ? id === hour || !isOver(saved) : id >= oldestDay,
   )
   try {
     localStorage.setItem(ROUNDS_KEY, JSON.stringify(Object.fromEntries(rounds)))

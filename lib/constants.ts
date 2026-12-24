@@ -4,6 +4,11 @@
 // --- Timing ---
 /** Length of a round, in seconds (2 minutes). */
 export const GAME_DURATION_SECONDS = 120
+/**
+ * How much later than the server's first start a round may start and still be the same
+ * round. It covers a slow connection; anything more is a second try.
+ */
+export const ROUND_START_TOLERANCE_MS = 5000
 /** The fewest letters that count as a word. */
 export const MIN_WORD_LENGTH = 3
 /** Window for chaining words into a combo, in milliseconds (15 seconds). */
@@ -65,6 +70,13 @@ export const DEVICE_RESULT_DELAY_MS = 3000
  * ~6× headroom — it never rejects a real game but blocks junk like 999,999,999.
  */
 export const MAX_LEADERBOARD_SCORE = 1_000_000
+/** Waits before asking the server again to note a round's start, in milliseconds. */
+export const ROUND_CLAIM_RETRY_MS = [2000, 5000]
+/**
+ * How soon after the noted start a score is believed, in seconds. A round takes two
+ * minutes; the rest allows for a start that reached the server late.
+ */
+export const MIN_SECONDS_TO_A_SCORE = GAME_DURATION_SECONDS - 25
 /** Max accepted value for the words_found / objectives_completed metadata counters. */
 export const MAX_LEADERBOARD_COUNTER = 1000
 /** Server-side rate limit on leaderboard writes: max writes per window, per client IP. */

@@ -1,12 +1,13 @@
 "use client"
 
 import type React from "react"
-import { useState, useEffect, useRef, lazy, Suspense, useEffectEvent } from "react"
+import { useState, useEffect, useMemo, useRef, lazy, Suspense, useEffectEvent } from "react"
 import { useAppDispatch, useAppSelector } from "@/lib/hooks/hooks"
 import {
   selectIsland,
   submitWord,
   resetSelection,
+  alignRoundStart,
   startGame,
   restoreRound,
   resetGame,
@@ -24,11 +25,13 @@ import { usePuzzleChecker } from "@/lib/hooks/use-puzzle-checker"
 import { useSavedRound } from "@/lib/hooks/use-saved-round"
 import { useViewport } from "@/lib/hooks/use-viewport"
 import type { SavedRound } from "@/lib/services/savedRound"
+import { hideLetters } from "@/lib/services/hiddenBoard"
+import { claimRound } from "@/lib/utils/claimRound"
 import { loadRounds } from "@/lib/utils/roundStorage"
 import { isDayInStreak } from "@/lib/services/dailyStats"
 import { loadDailyStats } from "@/lib/utils/dailyStatsStorage"
 import { createRandomPuzzleId, formatPuzzleDate } from "@/lib/utils/puzzleDate"
-import { currentPuzzleId, isClockMode, isDayMode, type ClockMode } from "@/lib/utils/puzzleClock"
+import { currentPuzzleId, isClockMode, isPlayedOnce, type ClockMode } from "@/lib/utils/puzzleClock"
 import {
   BONUS_WORD_MIN_LENGTH,
   COMBO_BONUS_THRESHOLD,
@@ -254,6 +257,12 @@ export default function GameBoard() {
 
     setPickerNotice("")
     dispatch(startGame())
+    if (puzzleMode === "hourly") {
+      const puzzleId = currentPuzzleId("hourly")
+      void claimRound(puzzleId).then((elapsedMs) => {
+        if (elapsedMs !== null) dispatch(alignRoundStart({ puzzleId, elapsedMs }))
+      })
+    }
     setRound((previous) => previous + 1)
     lastScoreRef.current = 0
     lastFoundWordRef.current = ""
@@ -426,6 +435,12 @@ export default function GameBoard() {
 
   const highestMultiplier = getHighestMultiplier()
 
+  // The letters appear when the clock starts, so nobody can study a board for free
+  const shownIslands = useMemo(
+    () => (gameActive || gameOver ? islands : hideLetters(islands)),
+    [gameActive, gameOver, islands],
+  )
+
   return (
     <>
       <div className="flex flex-col transition-all duration-300" ref={gameAreaRef}>
@@ -474,7 +489,7 @@ export default function GameBoard() {
             onShowObjectives={handleShowObjectives}
             onShowFoundWords={handleShowFoundWords}
             onShowShareModal={handleShowShareModal}
-            onResetGame={isDayMode(puzzleMode) ? undefined : handleResetGame}
+            onResetGame={isPlayedOnce(puzzleMode) ? undefined : handleResetGame}
             isMobile={isMobile}
             bonusWords={bonusWords}
           />
@@ -515,8 +530,8 @@ export default function GameBoard() {
               )}
               <p className="px-4 text-center text-sm text-sky-100">
                 Follow the dotted lines from island to island to spell words of {MIN_WORD_LENGTH} letters or more. You have{" "}
-                {GAME_DURATION_SECONDS / 60} minutes.
-                {isDayMode(puzzleMode) && " You can play this puzzle once, and its clock does not stop if you leave."}
+                {GAME_DURATION_SECONDS / 60} minutes, and the letters appear when you start.
+                {isPlayedOnce(puzzleMode) && " You can play this puzzle once, and its clock does not stop if you leave."}
               </p>
               <p className="px-4 pt-2 text-center text-sm text-sky-100">{KEYBOARD_HELP}</p>
             </div>
@@ -533,7 +548,7 @@ export default function GameBoard() {
             <div className="relative">
               <IslandFeedback isActive={invalidIslandClick} position={invalidClickPosition} />
               <IslandMap
-                islands={islands}
+                islands={shownIslands}
                 selectedIslands={selectedIslands}
                 onIslandClick={handleIslandClick}
                 onIslandDoubleTap={handleIslandDoubleTap}
@@ -569,7 +584,7 @@ export default function GameBoard() {
         {!gameOver && (
           <FloatingGameControls
             onStartGame={handleStartGame}
-            onResetGame={isDayMode(puzzleMode) ? undefined : handleResetGame}
+            onResetGame={isPlayedOnce(puzzleMode) ? undefined : handleResetGame}
             onOpenSettings={handleToggleSettings}
             gameActive={gameActive}
           />

@@ -61,7 +61,7 @@ afterEach(() => {
 })
 
 describe("the daily puzzle is played once a day", () => {
-  it("offers no reset during the daily round, but does during an hourly one", async () => {
+  it("offers no reset during the daily round or an hourly one, but does on a random board", async () => {
     await openPage()
     await click("Daily")
     await pressStart()
@@ -71,6 +71,14 @@ describe("the daily puzzle is played once a day", () => {
     unmountAll()
     window.localStorage.clear()
     await openPage()
+    await pressStart()
+    expect(document.querySelector("[role=timer]")).not.toBeNull()
+    expect(document.querySelector("[aria-label='Reset game']")).toBeNull()
+
+    unmountAll()
+    window.localStorage.clear()
+    await openPage()
+    await click("Random")
     await pressStart()
     expect(document.querySelector("[aria-label='Reset game']")).not.toBeNull()
   })
@@ -101,7 +109,7 @@ describe("the daily puzzle is played once a day", () => {
 
     expect(store.getState().game).toMatchObject({ gameTimestamp: TODAY, gameOver: true, score: 70, timeLeft: 0 })
     expect(store.getState().game.foundWords).toEqual(["tide", "sea"])
-    await vi.waitFor(() => expect(pageText()).toContain("Longest words on this board"))
+    await vi.waitFor(() => expect(pageText()).toContain("Long words on this board"))
   })
 
   it("carries on after a reload with only the time that is left", async () => {
@@ -198,8 +206,8 @@ describe("daily round rules", () => {
     const midnight = Date.UTC(2026, 11, 24)
     const late = createRound({ endsAt: midnight + 30_000 })
 
-    expect(roundToResume([late], "2026-12-24", midnight + 5_000)).toBe(late)
-    expect(roundToResume([late], "2026-12-24", midnight + 40_000)).toBeUndefined()
+    expect(roundToResume([late], ["2026-12-24"], midnight + 5_000)).toBe(late)
+    expect(roundToResume([late], ["2026-12-24"], midnight + 40_000)).toBeUndefined()
   })
 
   it.each([null, "text", {}, { ...finishedRound, foundWords: [1] }, { ...finishedRound, puzzleId: "today" }])(

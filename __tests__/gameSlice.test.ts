@@ -4,6 +4,7 @@ import gameReducer, {
   resetSelection,
   tickTimer,
   startGame,
+  openRandomPuzzle,
   resetGame,
   setGameTheme,
   hidePointsAnimation,
@@ -232,7 +233,8 @@ describe("Game Slice", () => {
   describe("resetGame", () => {
     it("should reset the game state but keep islands", () => {
       // First set up a game with some progress
-      let state = gameReducer(initialState, startGame())
+      // Only a random board can be reset
+      let state = gameReducer(gameReducer(initialState, openRandomPuzzle("random-1")), startGame())
       state = gameReducer(state, selectIsland("island-0"))
       state = gameReducer(state, selectIsland("island-1"))
       state = gameReducer(state, submitWord()) // Add a word
