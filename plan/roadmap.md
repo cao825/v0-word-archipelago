@@ -24,7 +24,8 @@ and leave a goal alone once it is reached. If every goal here is reached, plan n
    results show the word that scored most, and each leaderboard ranks scores from its own period.
 3. **Learned in the first round.** A new player understands how islands connect and scores a word without help, by touch,
    keyboard or screen reader. The first board loads fast on a phone.
-4. **See what you missed.** After a round, show the longest words that the board held.
+4. **See what you missed.** After a round, show long words that the board held, familiar ones first (owner,
+   2026-12-24).
 5. **A result worth sharing.** The daily result shares as a short picture of the round that does not give the words away.
 6. **Every moment feels like something.** A scored word, a long word, a goal reached, the last seconds and the end of the
    round each have their own look and sound, and a longer word feels bigger than a short one. No message covers a letter, the
@@ -34,7 +35,8 @@ and leave a goal alone once it is reached. If every goal here is reached, plan n
    letter, so that two rounds ask for different thinking. A goal of a new kind is worth the same points and can always be
    reached on its board.
 8. **Your own story.** A player sees how a round compares with their own earlier rounds, such as a longest word, a best score
-   or the days they played. These records are new, stay on the device and leave the saved games as they are.
+   or the days they played. These records are new entries beside the saved games, which is allowed. They stay on the
+   device, and what is saved today keeps its entries and its format.
 9. **A clear first screen.** It shows at a glance which puzzles are still open, which are done and how they went, and what to
    play next, on a phone without scrolling.
 
