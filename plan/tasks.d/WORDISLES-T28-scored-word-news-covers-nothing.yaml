@@ -1,0 +1,134 @@
+- id: WORDISLES-T28
+  title: "round: a scored word, a long word and a goal reached are told in the line above the board, not over the clock or the letters"
+  repo: v0-word-archipelago
+  type: implement
+  status: queued
+  attempts: 0
+  origin: architect
+  verify: auto
+  priority: 1
+  risk: high # Rule 19 span: one change across the files that must agree (the news moves from the overlays into the word line)
+  band_meaning: span
+  files:
+    - components/game-board.tsx
+    - components/live-word-display.tsx
+    - components/points-animation.tsx
+    - components/notice-stack.tsx
+    - components/word-found-toast.tsx
+    - components/mini-achievement.tsx
+    - components/objective-complete-notification.tsx
+    - __tests__/noticeStack.test.tsx
+    - __tests__/roundNews.test.tsx
+  design: |
+    Today a scored word puts up to four messages on the screen, all pinned to the screen and none in the page's flow:
+    - components/points-animation.tsx: a text-5xl "+N" in a "fixed inset-0 ... flex items-center justify-center z-50"
+      box, i.e. in the middle of the screen, which is where the board and its letters are.
+    - components/notice-stack.tsx: a "fixed inset-x-0 top-12 z-50" column holding WordFoundToast (the word and
+      "+N", two lines), MiniAchievement ("First Word Found!", "6-Letter Word!", "3x Combo!", "All Objectives
+      Completed!", 3 s) and ObjectiveCompleteNotification ("1 Objective Completed! +50 points" and the goal's text, 3 s).
+      app/page.tsx puts a header of pt-4 plus a text-2xl title (about 48 px) above GameBoard, and during a round the
+      first thing in GameBoard is CompactTopBar (sticky, h-[52px], score, goals button, clock). So the column starts at
+      48 px, on the top bar, and runs down over the word line (LiveWordDisplay, h-10) and the top islands.
+    game-board.tsx only fades them (opacity-0) once the next word has begun, so for up to 3 s after a word the player
+    cannot see the clock, the goals button or the top letters they need to start the next word.
+    The line between the top bar and the board (components/live-word-display.tsx, a fixed h-10 row) is empty between
+    words except for the hint "Slide or tap along the lines ...". That is where the news goes.
+    1. components/live-word-display.tsx:
+       a. Export `interface RoundNews { word: string; points: number; notes: string[] }` and take an optional prop
+          `news?: RoundNews | null`. The root row gets data-testid="word-line" and keeps "flex h-10 items-center
+          justify-center gap-2", so the board never moves.
+       b. When no word is being spelled and no refusal is shown, and news is set, the row shows the word in capitals
+          and "+{points}" (font-bold, text-emerald-300), then each note as a small pill (rounded-full, text-xs,
+          bg-amber-500/90, text-white). It scales in once (framer-motion, initial scale 0.8), which MotionConfig
+          reducedMotion="user" (components/providers.tsx) drops for players who ask for less motion; they still see it.
+       c. The hint shows only when there is no word, no refusal and no news. A word being spelled and a refusal keep
+          the row exactly as today, so the next letter takes the news' place at once.
+    2. components/game-board.tsx:
+       a. Stops rendering PointsAnimation, NoticeStack, WordFoundToast, MiniAchievement and
+          ObjectiveCompleteNotification, the wrapper div that faded them, and the state, effects and handlers that only
+          fed them (wordFoundToast, miniAchievement, handlePointsAnimationComplete and its hidePointsAnimation dispatch,
+          and the achievement effect). Nothing else uses them; the slice's pointsAnimation and
+          objectiveCompletionNotification fields stay as they are.
+       b. Keeps one `news` state (RoundNews | null). When a word is scored (successfulSubmission with foundWords grown
+          by one, as the toast effect checks today) it sets word = the scored word, points = the points the toast shows
+          today (pointsAnimation.points, else the score's rise), and notes, in this order, keeping at most two:
+          "Goal reached +{count * OBJECTIVE_COMPLETION_BONUS}" when state.game.objectiveCompletionNotification.count > 0
+          for this word ("Goals reached" for two or more); "All goals done!" when this word completed the last goal;
+          "{n}-letter word!" when the word has BONUS_WORD_MIN_LENGTH letters or more; "{n}x combo!" when comboCount is
+          COMBO_BONUS_THRESHOLD or more; "First word!" for the round's first word.
+       c. news is cleared when a round starts, a round is reset or opened, and when the round ends. It is passed as
+          <LiveWordDisplay news={news} ... />; the sr-only live region and its text stay as they are.
+    3. Delete components/points-animation.tsx, components/notice-stack.tsx, components/word-found-toast.tsx,
+       components/mini-achievement.tsx and components/objective-complete-notification.tsx (game-board.tsx is their only
+       importer), and __tests__/noticeStack.test.tsx, whose only subject is the removed column; the new test below
+       proves the stronger claim that nothing is pinned over the page.
+    4. __tests__/roundNews.test.tsx (Vitest). Build the store and board as __tests__/missedWords.test.tsx does
+       (createLine, preloadedState with gameActive true and timeLeft 60, island-map mocked, mount from
+       __tests__/mount.ts), then dispatch selectIsland and submitWord inside act. Titles:
+       - "WORDISLES-T28 a scored word shows with its points in the line above the board": after "CARE" on a CARES line,
+         the [data-testid=word-line] element contains "CARE" and "+" followed by the points in the store's
+         pointsAnimation.points.
+       - "WORDISLES-T28 no message about a scored word is pinned over the board or the clock": after the same word, no
+         element whose class list has "fixed" contains "CARE" or "+{points}".
+       - "WORDISLES-T28 a long word and a reached goal are named beside the scored word": on a CARESS line with two
+         goals, { id: "length-6", type: "length", parameter: 6, description: "Find a word with 6 letters",
+         completed: false } and { id: "startsWith-z", type: "startsWith", parameter: "z", description: "Find a word
+         starting with 'z'", completed: false } (so not every goal is done), scoring "CARESS" puts "Goal reached +50"
+         and "6-letter word!" in the word line.
+       - "WORDISLES-T28 the next letter takes the place of the news": after scoring, one selectIsland leaves the word
+         line without "+{points}" and with that letter.
+    Do not change lib/slices/gameSlice.ts, the scoring, the points, components/compact-top-bar.tsx,
+    components/audio-manager.tsx, components/board-painter.ts, components/island-map.tsx, the results screen or any
+    saved data. Do not touch components/game-notification.tsx (it shows only before a round).
+    INVARIANT refusal-reason-shown: a refused word still shows why in the line above the board.
+    INVARIANT hint-when-idle: with no word spelled, none refused and nothing scored yet, the line still shows its hint.
+  acceptance:
+    - claim: "A scored word shows with its points in the line between the top bar and the board."
+      proof: "unit test: WORDISLES-T28 a scored word shows with its points in the line above the board"
+    - claim: "No message about a scored word is pinned over the clock, the goals button or the letters."
+      proof: "unit test: WORDISLES-T28 no message about a scored word is pinned over the board or the clock"
+    - claim: "A long word and a goal reached are named beside the scored word."
+      proof: "unit test: WORDISLES-T28 a long word and a reached goal are named beside the scored word"
+    - claim: "The next letter takes the place of the news at once."
+      proof: "unit test: WORDISLES-T28 the next letter takes the place of the news"
+    - claim: "The board hands the news to the word line."
+      proof: "grep: news= in components/game-board.tsx"
+    - claim: "invariant:refusal-reason-shown a refused word still shows why in the line above the board."
+      kind: guard
+      proof: "unit test: a refused word shows why on the screen"
+    - claim: "invariant:hint-when-idle with no word spelled, none refused and nothing scored yet, the line still shows its hint."
+      kind: guard
+      proof: "unit test: the word line keeps its hint when no word was refused"
+  rationale: |
+    Roadmap goal 6, "Every moment feels like something" (decided): "A scored word, a long word, a goal reached ... each
+    have their own look and sound ... No message covers a letter, the clock or a goal." Goals 1 to 5 are reached
+    (WORDISLES-T1 to T24, merged; see the lookups of WORDISLES-T13 and T26), so goal 6 is the earliest goal with work
+    left. WORDISLES-T26 (sound) and T27 (clock look) are merged; this is the part of goal 6 they did not cover.
+    Source: https://github.com/craigoley/v0-word-archipelago/blob/HEAD/plan/roadmap.md
+    What the user notices: after a word, "CARE +30" appears in the line just above the board, with "6-letter word!" or
+    "Goal reached +50" beside it when that happened, and the clock, the goals button and every letter stay in view.
+    The next letter replaces it. Today a big "+30" sits over the middle of the board and a column of up to three
+    banners covers the top bar and the top islands for up to three seconds.
+    Settled by lookup: is this already filed or decided? -> no; no shard in plan/tasks.d/ (WORDISLES-T1 to T27) edits
+      notice-stack.tsx, points-animation.tsx or live-word-display.tsx for news; T12 changed only the live word's
+      colour. plan/tasks.yaml holds no task ([]).
+    Settled by lookup: where are the messages placed? -> points-animation.tsx "fixed inset-0 ... items-center
+      justify-center", notice-stack.tsx "fixed inset-x-0 top-12", compact-top-bar.tsx "sticky top-0" with h-[52px],
+      app/page.tsx header pt-4 with a text-2xl title. Placement is read from these classes; no play picture was
+      checked, so the 48 px figure is an estimate, and the middle-of-screen "+N" holds at any size.
+    Settled by lookup: does a player see them go before the next word? -> only once a letter is picked
+      (game-board.tsx, the opacity-0 wrapper "News about the last word makes way as soon as the next one begins"),
+      and the letter to pick may be the one covered.
+    Settled by lookup: is anything else importing the removed components? -> no; game-board.tsx and
+      __tests__/noticeStack.test.tsx are the only importers, and no e2e spec reads their text.
+    Settled by lookup: is a guard for the word line in main? -> yes; "a refused word shows why on the screen" and "the
+      word line keeps its hint when no word was refused" (__tests__/refusedWordReason.test.tsx).
+    Settled by lookup: do players with less motion or no sound still see it? -> yes; the news is text in the page,
+      and only its scale-in is dropped by MotionConfig reducedMotion="user" (components/providers.tsx).
+    Settled by lookup: is this out of scope under "Not now"? -> no; it changes neither scoring nor saved progress.
+    Edits different files from WORDISLES-T29 (components/board-painter.ts), so both can be built at the same time.
+    Rule 19 span (#588 merits test passed): the claims "a scored word shows in the line above the board" and "no message
+      about it is pinned over the board or the clock" are one test that mounts GameBoard, so they need game-board.tsx to
+      hand the news over and stop rendering the overlays, and live-word-display.tsx to show it, in the same change. A
+      split cannot pass piecewise. Deleting the five overlay components that game-board.tsx alone imported, and their
+      only test, is the cleanup this change makes necessary, so it stays inside it. Hence risk: high, band_meaning: span.
