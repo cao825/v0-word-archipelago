@@ -4,9 +4,10 @@ import type React from "react"
 import { useRef, useEffect, useState, useMemo, useCallback } from "react"
 import type { Island } from "../lib/slices/gameSlice"
 import type { GameTheme } from "../lib/slices/gameSlice"
-import { motion, useReducedMotion } from "framer-motion"
+import { motion } from "framer-motion"
 import { useDispatch, useSelector } from "react-redux"
 import { clearInvalidIslandSelection } from "../lib/slices/gameSlice"
+import { useReducedMotion } from "../lib/hooks/use-reduced-motion"
 import { nextPicks } from "../lib/services/boardNavigation"
 import type { RootState } from "@/lib/store"
 
@@ -890,7 +891,7 @@ export default function IslandMap({
     ],
   )
 
-  const { animate, transition } = boardMotion(invalidSubmission, successfulSubmission, Boolean(reduceMotion))
+  const { animate, transition } = boardMotion(invalidSubmission, successfulSubmission, reduceMotion)
 
   return (
     <div
