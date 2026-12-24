@@ -91,7 +91,8 @@ cannot pass.
 `main` is protected. The seven required checks are `verify` (tsc+test+lint),
 `Analyze (javascript-typescript)` and `Analyze (actions)` (CodeQL), `Vercel`,
 `Semgrep arch-invariants` (purity gate), `E2E` (Playwright against the production
-build) and `remudero-review`. A branch must be up to date with `main` to merge.
+build) and `remudero-review`. A branch that is behind
+`main` may merge, as long as it has no conflict.
 `enforce_admins` is false (admin escape hatch).
 
 **claude-review** only comments. It does not push, approve or merge, and it does not
