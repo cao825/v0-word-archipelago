@@ -25,12 +25,12 @@ and leave a goal alone once it is reached. If every goal here is reached, plan n
 3. **Learned in the first round.** A new player understands how islands connect and scores a word without help, by touch,
    keyboard or screen reader. The first board loads fast on a phone.
 4. **See what you missed.** After a round, show long words that the board held, familiar ones first (owner,
-   2026-12-24).
+   2026-12-24; built that day, do not redo it).
 5. **A result worth sharing.** The daily result shares as a short picture of the round that does not give the words away.
 6. **Every moment feels like something.** A scored word, a long word, a goal reached, the last seconds and the end of the
    round each have their own look and sound, and a longer word feels bigger than a short one. No message covers a letter, the
-   clock or a goal. Players who asked for less motion or no sound still see everything that happened. This builds on the
-   swipe and the redrawn board of December 2026; do not redo those.
+   clock or a goal. Players who asked for less motion or no sound still see everything that happened. This starts once
+   the swipe and the redrawn board of pull request 232 are live, and builds on them; do not redo those.
 7. **Rounds that differ.** The three goals of a round come in more kinds than word length and a first, last or contained
    letter, so that two rounds ask for different thinking. A goal of a new kind is worth the same points and can always be
    reached on its board.
