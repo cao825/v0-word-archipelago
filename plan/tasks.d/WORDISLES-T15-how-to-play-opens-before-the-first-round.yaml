@@ -1,0 +1,66 @@
+- id: WORDISLES-T15
+  title: "help: How to Play opens before the first round, without starting the clock"
+  repo: v0-word-archipelago
+  type: implement
+  status: queued
+  attempts: 0
+  origin: architect
+  verify: auto
+  priority: 1
+  risk: medium
+  files:
+    - components/floating-game-controls.tsx
+    - __tests__/howToPlayBeforeRound.test.tsx
+  design: |
+    How to Play (and the theme and sound settings) lives in components/mobile-settings-sheet.tsx. The only button that
+    opens it is the Settings button in components/compact-top-bar.tsx, and game-board.tsx renders CompactTopBar only
+    while gameActive. game-board.tsx already passes onOpenSettings={handleToggleSettings} to FloatingGameControls, but
+    components/floating-game-controls.tsx never reads that prop. So a new player cannot read How to Play before the
+    first round, and once the round starts, reading it costs time on the two-minute clock (useGameTimer keeps ticking).
+    For the daily puzzle, which is played once, that time is gone for good.
+    1. components/floating-game-controls.tsx reads onOpenSettings. Before the round (the !gameActive branch), it shows a
+       second round button next to the Start button, with the Settings icon from lucide-react (as compact-top-bar.tsx
+       uses), aria-label "How to play and settings", title "How to play and settings", and onClick={onOpenSettings}
+       (the grep proof matches that text). It does not start the round. The Start button keeps its aria-label
+       "Start Game", its look and its handler. The during-round reset button does not change.
+    2. __tests__/howToPlayBeforeRound.test.tsx mounts GameBoard with a fresh store as __tests__/keyboardHelp.test.tsx
+       does (island-map mocked, vi.dynamicImportSettled awaited), clicks the "How to play and settings" button, and
+       expects a dialog labelled "Settings" holding "How to Play", while the store's gameActive stays false and no
+       role=timer element exists. Its test title is "WORDISLES-T15 How to Play opens before the first round without
+       starting it".
+    Do not change components/mobile-settings-sheet.tsx (WORDISLES-T16 edits it), game-board.tsx, compact-top-bar.tsx,
+    the timer, any reducer or the scoring.
+    INVARIANT start-starts-round: the Start Game button still starts a round, with its clock.
+  acceptance:
+    - claim: "A new player opens How to Play before the first round, and the clock does not start."
+      proof: "unit test: WORDISLES-T15 How to Play opens before the first round without starting it"
+    - claim: "The pre-round controls wire the settings button."
+      proof: "grep: onClick={onOpenSettings} in components/floating-game-controls.tsx"
+    - claim: "invariant:start-starts-round the Start Game button still starts a round, with its clock."
+      kind: guard
+      proof: "unit test: offers no reset during the daily round, but does during an hourly one"
+  rationale: |
+    Roadmap goal 3, "Learned in the first round" (decided): "A new player understands how islands connect and scores a
+    word without help, by touch, keyboard or screen reader." This is the earliest goal with work left. Goals 1 and 2
+    have no work left that is not already filed, merged or in an open pull request.
+    Source: https://github.com/craigoley/v0-word-archipelago/blob/HEAD/plan/roadmap.md
+    What the user notices: on the start screen, next to the Play button, a new player finds a button that opens How to
+    Play and the settings without starting the clock. Today How to Play opens only during a round, with the two minutes
+    running.
+    Split from the link-rule text (WORDISLES-T16) under Rule 19: the button and the How to Play wording are two concerns
+    in two files, each provable alone, so the two tasks have no depends_on between them and can be built at once.
+    Settled by lookup: is this already filed or decided? -> no; WORDISLES-T1 to T14 (plan/tasks.d/) cover the word list,
+      period boards, best word, CLAUDE.md, share image, review workflow, next-pick marks, longest words, share row, key
+      help, share tool load, live word colour, animation library (open PR #211) and the Notifications region. T10 added
+      the keys to How to Play but left it reachable only during the round. None edits floating-game-controls.tsx.
+    Settled by lookup: can How to Play be opened before a round? -> no; the only opener is the Settings button in
+      components/compact-top-bar.tsx, rendered only while gameActive (components/game-board.tsx), and
+      FloatingGameControls takes onOpenSettings but never reads it (components/floating-game-controls.tsx).
+    Settled by lookup: does the clock stop while How to Play is open? -> no; useGameTimer (lib/hooks/use-game-timer.ts)
+      ticks while gameActive, whatever is open. This task leaves the clock alone and moves the reading before the round.
+    Settled by lookup: is a guard for the Start button already in main? -> yes; "offers no reset during the daily round,
+      but does during an hourly one" (__tests__/dailyOnce.test.tsx) presses Start Game and finds the timer.
+    Settled by lookup: is goal 1 or 2 left? -> no; see WORDISLES-T13's and T14's rationale (same lookups).
+    Settled by lookup: is this out of scope under "Not now"? -> no; it changes neither scoring nor saved progress, adds
+      no service and no way to type words.
+    Edits different files from the open pull request #211 (components/island-map.tsx), so it can be built at the same time.
