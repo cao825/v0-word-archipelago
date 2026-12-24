@@ -486,6 +486,7 @@ export default function GameBoard() {
             isValid={isWordValid}
             invalidSubmission={invalidSubmission}
             duplicateSubmission={duplicateSubmission}
+            message={message}
           />
         )}
 
@@ -605,8 +606,8 @@ export default function GameBoard() {
         </ModalOverlay>
       </div>
 
-      {/* Outside the board's box: transition-all sets will-change, which would size this to
-          the board instead of the screen and cut off the top of the results */}
+      {/* Outside the board's box, so nothing set on the board can size this to the board
+          instead of the screen and cut off the top of the results */}
       <Activity mode={showGameOver ? "visible" : "hidden"}>
         <Suspense fallback={<div />}>
           {/* Activity keeps a hidden modal's state, so give each round a fresh one.
