@@ -1,0 +1,96 @@
+- id: WORDISLES-T31
+  title: "results: a round says when it holds your longest word ever, and otherwise shows your longest word so far"
+  repo: v0-word-archipelago
+  type: implement
+  status: queued
+  attempts: 0
+  origin: architect
+  verify: auto
+  priority: 2
+  risk: high # Rule 19 span: one change across the files that must agree (a new record, its storage and the results that show it)
+  band_meaning: span
+  files:
+    - lib/services/wordRecord.ts
+    - lib/utils/wordRecordStorage.ts
+    - components/word-record.tsx
+    - components/game-over-modal.tsx
+    - __tests__/wordRecord.test.tsx
+  design: |
+    The results (components/game-over-modal.tsx) show this round's Longest Word and Highest Points under "Game
+    Highlights", and a daily round adds DailyResult (streak, longest streak, best daily score). Nothing compares a
+    round's words with the player's earlier rounds: the device keeps no record of the longest word ever found. The
+    saved games (localStorage "wordArchipelago_dailyRound", lib/utils/roundStorage.ts) keep only recent puzzles and no
+    random board, and the daily stats ("wordArchipelago_daily", lib/utils/dailyStatsStorage.ts) keep no words.
+    1. lib/services/wordRecord.ts (pure, as lib/services/dailyStats.ts is):
+       - export interface WordRecord { longestWord: string } and NO_WORD_RECORD = { longestWord: "" }.
+       - export function recordLongestWord(record: WordRecord, foundWords: string[]): { record: WordRecord; isNew:
+         boolean; previous: string }. The round's longest word is the first, in the order found, of the greatest
+         length. The record takes it only when it is strictly longer than record.longestWord. isNew is true only when
+         it took it AND record.longestWord was not "", so a player's very first round is not called a record.
+         previous is record.longestWord as it was. No words, or no longer word, returns the record unchanged.
+    2. lib/utils/wordRecordStorage.ts (as lib/utils/dailyStatsStorage.ts is): a NEW localStorage key
+       "wordArchipelago_wordRecord". loadWordRecord() returns NO_WORD_RECORD on the server, for a missing value, or for
+       anything that is not { longestWord: string of a-z letters or "" }. saveRoundWords(foundWords) loads, calls
+       recordLongestWord, writes the record, and returns the result; a failed write is logged and the result still
+       returned. Saving the same round again changes nothing, because only a strictly longer word is taken.
+    3. components/word-record.tsx: "use client"; props { foundWords: string[] }. In an effect (as DailyResult does)
+       it calls saveRoundWords once and keeps the result. It renders one line under the highlights:
+       - isNew: "New longest word! {WORD} beats your {PREVIOUS}" (both in capitals), with the word's letter count;
+       - otherwise: "Your longest word so far: {record.longestWord in capitals} ({n} letters)".
+       Plain text, no animation needed, readable with less motion or no sound.
+    4. components/game-over-modal.tsx renders <WordRecord foundWords={foundWords} /> inside the "Game Highlights"
+       block, which shows only when foundWords.length > 0, after its two cells. Every round mode counts: daily, past
+       day, hourly and random. Nothing else in the modal changes.
+    5. __tests__/wordRecord.test.tsx (Vitest; window.localStorage.clear() before each, as __tests__/dailyPuzzle.test.ts
+       does; mount <Provider store={store}><GameOverModal … /></Provider> with the helpers of __tests__/mount.ts).
+       Titles:
+       - "WORDISLES-T31 a round with a longer word than any before says it is a new longest word": with the record
+         "cat" saved, results with foundWords ["islands", "cat"] show "New longest word!" and "ISLANDS", and
+         loadWordRecord() then returns { longestWord: "islands" }.
+       - "WORDISLES-T31 a round without a longer word shows the longest word so far": with the record "islands"
+         saved, results with foundWords ["cat"] show "Your longest word so far: ISLANDS" and no "New longest word".
+       - "WORDISLES-T31 the first round and a damaged record are not called a record": recordLongestWord(NO_WORD_RECORD,
+         ["sea"]) has isNew false and takes "sea"; a stored value of "{oops" or { longestWord: 7 } loads as
+         NO_WORD_RECORD; saving the same words twice leaves the record and isNew false the second time.
+       - "WORDISLES-T31 the saved games and the daily stats keep their entries and format": after a daily round's
+         results are shown with this change, the values of "wordArchipelago_dailyRound" and "wordArchipelago_daily"
+         equal what they were before the results opened plus only what saveDailyResult writes, and no key other than
+         "wordArchipelago_wordRecord" is added.
+    Do not change lib/utils/roundStorage.ts, lib/services/savedRound.ts, lib/services/dailyStats.ts,
+    lib/utils/dailyStatsStorage.ts, components/daily-result.tsx, the scoring, the share text or the leaderboard. Send
+    nothing to a server.
+    INVARIANT saved-progress-unchanged: the saved games and the daily stats keep their entries and their format.
+  acceptance:
+    - claim: "A round with a longer word than any earlier round on this device says it is a new longest word."
+      proof: "unit test: WORDISLES-T31 a round with a longer word than any before says it is a new longest word"
+    - claim: "A round without a longer word shows the player's longest word so far."
+      proof: "unit test: WORDISLES-T31 a round without a longer word shows the longest word so far"
+    - claim: "A player's first round, or a damaged record, is never called a new record."
+      proof: "unit test: WORDISLES-T31 the first round and a damaged record are not called a record"
+    - claim: "The results show the word record."
+      proof: "grep: <WordRecord foundWords={foundWords} /> in components/game-over-modal.tsx"
+    - claim: "invariant:saved-progress-unchanged the saved games and the daily stats keep their entries and their format."
+      kind: guard
+      proof: "unit test: WORDISLES-T31 the saved games and the daily stats keep their entries and format"
+  rationale: |
+    Roadmap goal 8, "Your own story" (decided): "A player sees how a round compares with their own earlier rounds, such
+    as a longest word, a best score or the days they played. These records are new entries beside the saved games.
+    They stay on the device, and what is saved today keeps its entries and its format." Goals 1 to 5 are reached; goal
+    6 has its last work in open PR #249 and WORDISLES-T30; goal 7 got its new goal kinds in WORDISLES-T25 (merged).
+    Goal 8 has no task yet, and it edits different files from T30 and #249, so it can be built at the same time.
+    Source: https://github.com/craigoley/v0-word-archipelago/blob/HEAD/plan/roadmap.md
+    What the user notices: when the results open, a player who found a longer word than ever before on this device
+    reads "New longest word! ISLANDS beats your CANOE". Any other round shows "Your longest word so far: ISLANDS
+    (7 letters)", so every round, random boards included, is measured against the player's own best.
+    Settled by lookup: is this already filed or decided? -> no; no shard in plan/tasks.d/ (WORDISLES-T1 to T30) keeps
+      a record across rounds. WORDISLES-T8 lists the longest words one board held, and the results' "Longest Word" is
+      this round's only (components/game-over-modal.tsx). plan/tasks.yaml holds no WORDISLES task.
+    Settled by lookup: what does the device keep today? -> the daily streak, longest streak and best daily score
+      ("wordArchipelago_daily", lib/services/dailyStats.ts), and recent rounds by puzzle id
+      ("wordArchipelago_dailyRound", lib/utils/roundStorage.ts, which drops old days and every random board). No word
+      record exists.
+    Settled by lookup: may the record be a new stored entry? -> yes; the roadmap's "Not now" says "New records beside
+      the saved games, as in goal 8, are not a change to saved progress", and "Always true" keeps it on the device.
+    Settled by lookup: why the longest word and not the best score? -> a best daily score is already shown
+      (components/daily-result.tsx); the longest word is the comparison that the player cannot see anywhere today.
+    Settled by lookup: is this out of scope under "Not now"? -> no; no account, no server data, no scoring change.
