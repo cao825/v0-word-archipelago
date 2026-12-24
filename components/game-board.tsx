@@ -126,6 +126,7 @@ export default function GameBoard() {
   const finishedNoticeForRef = useRef<string | null>(null)
   const currentWordRef = useRef<string>("")
   const prevCompletedObjectivesCountRef = useRef<number>(0)
+  const refusedTapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const onShowWordFoundToast = useEffectEvent((word: string, points: number) => {
     setWordFoundToast({
@@ -442,10 +443,20 @@ export default function GameBoard() {
     setInvalidClickPosition(position)
     setInvalidIslandClick(true)
 
-    setTimeout(() => {
+    if (refusedTapTimerRef.current !== null) clearTimeout(refusedTapTimerRef.current)
+    refusedTapTimerRef.current = setTimeout(() => {
+      refusedTapTimerRef.current = null
       setInvalidIslandClick(false)
     }, 1000)
   }
+
+  // The refused-tap highlight timer must not outlive the board: it would set state on a gone page.
+  useEffect(
+    () => () => {
+      if (refusedTapTimerRef.current !== null) clearTimeout(refusedTapTimerRef.current)
+    },
+    [],
+  )
 
   const getHighestMultiplier = () => {
     if (!selectedIslands.length) return 1
