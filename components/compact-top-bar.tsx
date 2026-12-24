@@ -34,6 +34,13 @@ export function timeWarning(seconds: number): string {
   return ""
 }
 
+/** How urgent the clock looks; same thresholds as timeWarning. */
+export function clockTone(seconds: number): "calm" | "low" | "final" {
+  if (seconds < 10) return "final"
+  if (seconds < 30) return "low"
+  return "calm"
+}
+
 export default function CompactTopBar({
   score,
   timeLeft,
@@ -149,6 +156,10 @@ export default function CompactTopBar({
   }
 
   const themeColors = getThemeColors()
+
+  const tone = clockTone(timeLeft)
+  const clockTextClass = tone === "final" ? "text-red-400" : tone === "low" ? "text-amber-300" : "text-white"
+  const barClass = tone === "final" ? "bg-red-500" : tone === "low" ? "bg-amber-400" : themeColors.progress
 
   // Render bonus words as a compact badge
   const renderBonusWords = () => {
@@ -275,11 +286,21 @@ export default function CompactTopBar({
             </div>
 
             {/* Time display */}
-            <div role="timer" aria-label="Time left" className="flex items-center shrink-0">
+            <div role="timer" aria-label="Time left" data-tone={tone} className="flex items-center shrink-0">
               <Clock size={14} className="text-white/60 mr-1.5" />
-              <span className="text-white text-base font-medium tabular-nums tracking-tight">
-                {formatTime(timeLeft)}
-              </span>
+              {tone === "final" ? (
+                <motion.span
+                  className={`${clockTextClass} text-base font-medium tabular-nums tracking-tight`}
+                  animate={{ scale: [1, 1.15, 1] }}
+                  transition={{ duration: 1, repeat: Infinity }}
+                >
+                  {formatTime(timeLeft)}
+                </motion.span>
+              ) : (
+                <span className={`${clockTextClass} text-base font-medium tabular-nums tracking-tight`}>
+                  {formatTime(timeLeft)}
+                </span>
+              )}
             </div>
             <div aria-live="polite" className="sr-only">
               {timeWarning(timeLeft)}
@@ -292,7 +313,7 @@ export default function CompactTopBar({
       {gameActive && (
         <motion.div className="w-full h-0.5 bg-white/10" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
           <motion.div
-            className={`h-full ${themeColors.progress}`}
+            className={`h-full ${barClass}`}
             initial={{ width: "100%" }}
             animate={{ width: `${timePercentage}%` }}
             transition={{ duration: 0.5 }}
