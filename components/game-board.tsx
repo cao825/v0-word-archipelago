@@ -167,6 +167,7 @@ export default function GameBoard() {
     if (e.key === "Enter" && selectedIslands.length > 0 && !target?.closest("button, a, input")) {
       dispatch(submitWord())
     } else if (e.key === "Escape") {
+      dispatch(resetInvalidSubmission())
       dispatch(resetSelection())
     }
   })
@@ -182,6 +183,8 @@ export default function GameBoard() {
   // Event handlers - React Compiler will optimize these
   const handleIslandClick = (id: string) => {
     if (gameActive) {
+      // The next pick ends a refusal, or its message would be shown as the reason
+      dispatch(resetInvalidSubmission())
       dispatch(selectIsland(id))
     }
   }
@@ -208,6 +211,7 @@ export default function GameBoard() {
   }
 
   const handleResetSelection = () => {
+    dispatch(resetInvalidSubmission())
     dispatch(resetSelection())
   }
 

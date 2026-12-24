@@ -32,13 +32,31 @@ export default function LiveWordDisplay({
     return "text-white"
   }
 
-  // A refused word is cleared from the board at once, so say why in its place
+  // Say why a word was refused. Most are cleared from the board at once, but a
+  // single letter stays picked, so the reason must not depend on an empty word.
   const refusal = (invalidSubmission || duplicateSubmission) && message
 
   return (
     <div className="h-8 flex items-center justify-center transition-all duration-300">
       <AnimatePresence mode="wait">
-        {displayWord ? (
+        {refusal ? (
+          <motion.div
+            key={refusal}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.1 }}
+            className="flex items-center gap-2"
+          >
+            {displayWord && (
+              <div className={`font-mono font-bold text-lg tracking-wider ${getTextColor()}`}>{displayWord}</div>
+            )}
+            {/* The board's own live region already says this to a screen reader */}
+            <div aria-hidden="true" className="rounded-full bg-slate-900/80 px-3 py-0.5 text-sm font-bold text-amber-300">
+              {refusal}
+            </div>
+          </motion.div>
+        ) : displayWord ? (
           <motion.div
             key={displayWord}
             initial={{ opacity: 0, y: -5 }}
@@ -47,19 +65,6 @@ export default function LiveWordDisplay({
             className={`font-mono font-bold text-lg tracking-wider ${getTextColor()}`}
           >
             {displayWord}
-          </motion.div>
-        ) : refusal ? (
-          <motion.div
-            key={refusal}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.1 }}
-            // The board's own live region already says this to a screen reader
-            aria-hidden="true"
-            className="rounded-full bg-slate-900/80 px-3 py-0.5 text-sm font-bold text-amber-300"
-          >
-            {refusal}
           </motion.div>
         ) : (
           <motion.div
