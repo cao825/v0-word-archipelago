@@ -6,12 +6,14 @@ import {
   HOUR_BUCKET_LIFETIME_SECONDS,
   LEADERBOARD_KEY,
   LEADERBOARD_DATA_KEY,
+  roundScoredKey,
   type LeaderboardRecord,
 } from "@/lib/redis/client"
 import type { LeaderboardEntry } from "@/lib/utils/leaderboardUtils"
 import { validateLeaderboardSubmission } from "@/lib/services/leaderboardValidation"
-import { HOUR_MS } from "@/lib/utils/puzzleClock"
-import { LEADERBOARD_RATE_LIMIT, LEADERBOARD_RATE_WINDOW_SECONDS } from "@/lib/constants"
+import { readRoundTicket } from "@/lib/server/roundTicket"
+import { HOUR_MS, currentPuzzleId } from "@/lib/utils/puzzleClock"
+import { LEADERBOARD_RATE_LIMIT, LEADERBOARD_RATE_WINDOW_SECONDS, MIN_SECONDS_TO_A_SCORE } from "@/lib/constants"
 
 // Redis-backed sliding-window rate limit (R2). MUST be Redis-backed: this runs on Vercel
 // serverless, where in-memory counters do NOT persist across invocations, so a per-process
@@ -133,6 +135,21 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Too many submissions, please slow down." }, { status: 429 })
     }
 
+    // One score for each hourly puzzle and browser, from the round that the server saw start
+    const now = Date.now()
+    const ticket = readRoundTicket(request.headers.get("cookie"))
+    if (!ticket || ticket.puzzleId !== currentPuzzleId("hourly", now)) {
+      return NextResponse.json({ error: "No round of this hour's puzzle was started here" }, { status: 409 })
+    }
+    if (now - ticket.startedAt < MIN_SECONDS_TO_A_SCORE * 1000) {
+      return NextResponse.json({ error: "This round is still running" }, { status: 409 })
+    }
+    const scoredKey = roundScoredKey(ticket.roundId)
+    const isFirstScore = await redis.set(scoredKey, 1, { nx: true, ex: HOUR_MS / 1000 })
+    if (!isFirstScore) {
+      return NextResponse.json({ error: "This round's score is already on the leaderboard" }, { status: 409 })
+    }
+
     // Create the record from the validated, normalized submission.
     const entryId = generateEntryId()
     const record: LeaderboardRecord = {
@@ -145,14 +162,20 @@ export async function POST(request: Request) {
 
     // Save everything in one transaction, so a failure can't leave half an entry. The hour
     // comes from the server's clock: a client can't choose which board it lands on.
-    const hourKey = hourBucketKey(Date.now())
-    await redis
+    const hourKey = hourBucketKey(now)
+    const save = redis
       .multi()
       .hset(LEADERBOARD_DATA_KEY, { [entryId]: JSON.stringify(record) })
       .zadd(LEADERBOARD_KEY, { score: submission.score, member: entryId })
       .zadd(hourKey, { score: submission.score, member: entryId })
       .expire(hourKey, HOUR_BUCKET_LIFETIME_SECONDS)
-      .exec()
+    try {
+      await save.exec()
+    } catch (error) {
+      // The score is not on the board, so let the player send it again
+      await redis.del(scoredKey).catch(() => {})
+      throw error
+    }
 
     // Log only the server-made id: request text never reaches the log (CWE-117).
     console.log("Added leaderboard entry", entryId)

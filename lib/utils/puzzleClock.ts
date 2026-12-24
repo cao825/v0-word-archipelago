@@ -14,8 +14,8 @@ export type PuzzleMode = ClockMode | "past" | "random"
 
 export const isClockMode = (mode: PuzzleMode): mode is ClockMode => mode === "hourly" || mode === "daily"
 
-/** A day's puzzle, which is played in one go: no reset, and a clock that keeps running. */
-export const isDayMode = (mode: PuzzleMode): mode is "daily" | "past" => mode === "daily" || mode === "past"
+/** A shared puzzle, which gets one round: no reset, and a clock that keeps running. A random board is nobody else's. */
+export const isPlayedOnce = (mode: PuzzleMode): mode is "hourly" | "daily" | "past" => mode !== "random"
 
 export const HOUR_MS = 60 * 60 * 1000
 

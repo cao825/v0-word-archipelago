@@ -3,7 +3,7 @@ import { generateIslands } from "../utils/islandGenerator"
 import { validateWord } from "../services/dictionaryService"
 import { generateObjectives, checkObjectives, type Objective } from "../utils/objectiveGenerator"
 import { seedRandom } from "../utils/seedRandom"
-import { currentPuzzleId, isClockMode, isDayMode, type ClockMode, type PuzzleMode } from "../utils/puzzleClock"
+import { currentPuzzleId, isClockMode, isPlayedOnce, type ClockMode, type PuzzleMode } from "../utils/puzzleClock"
 import { isOver, secondsLeft, type SavedRound } from "../services/savedRound"
 import {
   GAME_DURATION_SECONDS,
@@ -15,6 +15,7 @@ import {
   OBJECTIVE_COMPLETION_BONUS,
   BONUS_WORD_MIN_LENGTH,
   ISLAND_SELECTED_MESSAGE,
+  ROUND_START_TOLERANCE_MS,
 } from "../constants"
 
 export interface Island {
@@ -52,8 +53,8 @@ export interface GameState {
   /** Id of the puzzle on the board; see currentPuzzleId. */
   gameTimestamp: string
   /**
-   * When a day's round's clock runs out, in epoch milliseconds. Null for the
-   * other rounds, which count their own seconds.
+   * When a shared puzzle's round's clock runs out, in epoch milliseconds. Null for
+   * a random board's round, which counts its own seconds.
    */
   roundEndsAt: number | null
   /** True when the results on screen were opened again, or come from another tab. */
@@ -173,6 +174,14 @@ const loadPuzzle = (state: GameState, puzzleId: string): boolean => {
 
 const loadCurrentPuzzle = (state: GameState): boolean =>
   isClockMode(state.puzzleMode) && loadPuzzle(state, currentPuzzleId(state.puzzleMode))
+
+/** The clock has run out: stop play and show the results. */
+function endRound(state: GameState) {
+  state.gameActive = false
+  state.gameOver = true
+  state.preserveFinalState = true
+  state.message = "Time's up!"
+}
 
 export const gameSlice = createSlice({
   name: "game",
@@ -405,15 +414,9 @@ export const gameSlice = createSlice({
 
     tickTimer: (state) => {
       if (state.gameActive && state.timeLeft > 0) {
-        // The daily clock keeps running while the page is closed or asleep
+        // A shared puzzle's clock keeps running while the page is closed or asleep
         state.timeLeft = state.roundEndsAt === null ? state.timeLeft - 1 : secondsLeft(state.roundEndsAt)
-
-        if (state.timeLeft === 0) {
-          state.gameActive = false
-          state.gameOver = true // Set gameOver to true instead of resetting
-          state.preserveFinalState = true // Preserve the final state
-          state.message = "Time's up!"
-        }
+        if (state.timeLeft === 0) endRound(state)
       }
     },
 
@@ -424,7 +427,7 @@ export const gameSlice = createSlice({
       state.bestWord = null
       state.score = 0
       state.timeLeft = GAME_DURATION_SECONDS
-      state.roundEndsAt = isDayMode(state.puzzleMode) ? Date.now() + GAME_DURATION_SECONDS * 1000 : null
+      state.roundEndsAt = isPlayedOnce(state.puzzleMode) ? Date.now() + GAME_DURATION_SECONDS * 1000 : null
       state.resultsReopened = false
       state.gameActive = true
       state.gameOver = false // Reset gameOver state
@@ -452,6 +455,26 @@ export const gameSlice = createSlice({
       }))
     },
 
+    /**
+     * The server remembers when this browser first started the hourly puzzle. If the
+     * round on the board started later, it is a second try, so it gets only the time
+     * that the first one had left. With none left, it ends here.
+     */
+    alignRoundStart: {
+      prepare: (answer: { puzzleId: string; elapsedMs: number }) => ({ payload: { ...answer, now: Date.now() } }),
+      reducer: (state, action: PayloadAction<{ puzzleId: string; elapsedMs: number; now: number }>) => {
+        const { puzzleId, elapsedMs, now } = action.payload
+        if (!state.gameActive || state.roundEndsAt === null || state.gameTimestamp !== puzzleId) return
+
+        const firstRoundEndsAt = now + GAME_DURATION_SECONDS * 1000 - elapsedMs
+        if (state.roundEndsAt - firstRoundEndsAt <= ROUND_START_TOLERANCE_MS) return
+
+        state.roundEndsAt = firstRoundEndsAt
+        state.timeLeft = secondsLeft(firstRoundEndsAt, now)
+        if (state.timeLeft === 0) endRound(state)
+      },
+    },
+
     /** Go back to a round saved on this device, running or finished. */
     restoreRound: (state, action: PayloadAction<SavedRound>) => {
       const round = action.payload
@@ -461,7 +484,7 @@ export const gameSlice = createSlice({
       // Once its day is over, a finished round is one of the past days
       const isPastDay = round.mode === "daily" && isOver(round) && round.puzzleId !== currentPuzzleId("daily")
       state.puzzleMode = isPastDay ? "past" : round.mode
-      state.roundEndsAt = isDayMode(round.mode) ? round.endsAt : null
+      state.roundEndsAt = round.endsAt
       state.resultsReopened = round.finished
       state.timeLeft = round.finished ? 0 : secondsLeft(round.endsAt)
       state.gameActive = state.timeLeft > 0
@@ -486,7 +509,7 @@ export const gameSlice = createSlice({
     },
 
     resetGame: (state) => {
-      // A day's puzzle is played once, so its round can't be restarted
+      // A shared puzzle is played once, so its round can't be restarted
       if (state.gameActive && state.roundEndsAt !== null) return
 
       // Only reset the game state if we're not preserving the final state
@@ -664,6 +687,7 @@ export const {
   tickTimer,
   startGame,
   restoreRound,
+  alignRoundStart,
   resetGame,
   resetGameAfterReview, // Export the new action
   setGameTheme,

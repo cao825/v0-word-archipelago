@@ -2,8 +2,9 @@ import { configureStore, type UnknownAction } from "@reduxjs/toolkit"
 import { act } from "react"
 import { Provider } from "react-redux"
 import GameBoard from "../components/game-board"
-import gameReducer, { tickTimer } from "../lib/slices/gameSlice"
-import { loadRounds, ROUNDS_KEY } from "../lib/utils/roundStorage"
+import gameReducer, { resetGame, tickTimer } from "../lib/slices/gameSlice"
+import { toSavedRound } from "../lib/services/savedRound"
+import { loadRounds, ROUNDS_KEY, saveRound } from "../lib/utils/roundStorage"
 import { createRandomPuzzleId, formatPuzzleDate } from "../lib/utils/puzzleDate"
 import { click, findButton, mount, pageText, unmountAll } from "./mount"
 
@@ -21,7 +22,7 @@ async function openPage() {
     reducer: {
       game: (state: GameState | undefined, action: UnknownAction): GameState =>
         action.type === LAST_SECOND
-          ? { ...state!, score: 80, foundWords: ["shes"], timeLeft: 1 }
+          ? { ...state!, score: 80, foundWords: ["shes"], timeLeft: 1, roundEndsAt: state!.roundEndsAt && Date.now() }
           : gameReducer(state, action),
     },
   })
@@ -50,6 +51,7 @@ const playRound = async (store: Store) => {
 
 beforeEach(() => {
   window.localStorage.clear()
+  window.sessionStorage.clear()
   // Only the date is fake, so the page's own timers still run
   vi.useFakeTimers({ toFake: ["Date"], now: Date.UTC(2026, 11, 23, 12, 30) })
 })
@@ -86,15 +88,63 @@ describe("a finished hourly puzzle", () => {
     expect(store.getState().game).toMatchObject({ puzzleMode: "hourly", gameOver: true, foundWords: ["shes"] })
   })
 
-  it("can be reset and started again before its answers are shown", async () => {
+  it("an hourly round can't be reset, and carries on after a reload with only the time that is left", async () => {
     const store = await openPage()
     await pressStart()
-    expect(loadRounds()).toEqual({})
+    expect(document.querySelector("[aria-label='Reset game']")).toBeNull()
+    const playing = store.getState().game
+    expect(gameReducer(playing, resetGame())).toEqual(playing)
 
-    await act(async () => document.querySelector<HTMLButtonElement>("[aria-label='Reset game']")!.click())
+    unmountAll()
+    vi.setSystemTime(Date.UTC(2026, 11, 23, 12, 30, 50))
+    const reopened = await openPage()
+
+    expect(reopened.getState().game).toMatchObject({ gameTimestamp: HOUR_ID, gameActive: true, timeLeft: 70 })
+  })
+
+  it("a reload goes back to the round that this tab was playing, not to one that another tab started later", async () => {
+    const store = await openPage()
     await pressStart()
+    const hourly = toSavedRound(store.getState().game)!
+    unmountAll()
+    saveRound({ ...hourly, puzzleId: "2026-12-23", mode: "daily", endsAt: hourly.endsAt + 20_000 })
 
-    expect(store.getState().game).toMatchObject({ gameTimestamp: HOUR_ID, gameActive: true })
+    expect((await openPage()).getState().game).toMatchObject({ gameTimestamp: HOUR_ID, gameActive: true })
+  })
+
+  it("a reload before the server noted the start asks again, so that the score can be shared", async () => {
+    const answers = vi.fn((_url: string, _init?: RequestInit) => new Promise<Response>(() => {}))
+    vi.stubGlobal("fetch", answers)
+    await openPage()
+    await pressStart()
+    unmountAll()
+    answers.mockClear()
+
+    await openPage()
+
+    const starts = answers.mock.calls.filter(([url]) => url === "/api/round")
+    expect(starts.map(([, init]) => init?.body)).toEqual([JSON.stringify({ puzzle_id: HOUR_ID })])
+    vi.unstubAllGlobals()
+  })
+
+  it("an hourly round that ran out while the page was closed shows its result", async () => {
+    await openPage()
+    await pressStart()
+    unmountAll()
+    vi.setSystemTime(Date.UTC(2026, 11, 23, 12, 40))
+
+    expect((await openPage()).getState().game).toMatchObject({ gameTimestamp: HOUR_ID, gameActive: false, gameOver: true })
+  })
+
+  it("an hourly round started just before the hour turned survives a reload", async () => {
+    vi.setSystemTime(Date.UTC(2026, 11, 23, 12, 59, 30))
+    const store = await openPage()
+    await pressStart()
+    vi.setSystemTime(Date.UTC(2026, 11, 23, 13, 0, 10))
+    saveRound({ ...toSavedRound(store.getState().game)!, score: 40 })
+    unmountAll()
+
+    expect((await openPage()).getState().game).toMatchObject({ gameTimestamp: HOUR_ID, gameActive: true, score: 40 })
   })
 
   it("ends the round in a tab that is still playing it", async () => {
