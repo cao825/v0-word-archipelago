@@ -1,0 +1,99 @@
+- id: WORDISLES-T22
+  title: "leaderboard: a score from an hourly puzzle whose hour has ended is no longer added to the next hour's board"
+  repo: v0-word-archipelago
+  type: implement
+  status: queued
+  attempts: 0
+  origin: architect
+  verify: auto
+  priority: 1
+  risk: high
+  band_meaning: span
+  files:
+    - components/score-submission.tsx
+    - components/game-over-modal.tsx
+    - __tests__/leaderboardHour.test.tsx
+  design: |
+    A round keeps its board when the hour changes: checkForNewPuzzle (lib/slices/gameSlice.ts) does nothing while
+    gameActive or gameOver, and __tests__/hourChange.test.ts pins that. But POST /api/leaderboard files every score
+    in the bucket of the hour in which the server receives it (hourBucketKey(Date.now()) in
+    app/api/leaderboard/route.ts, by WORDISLES-T2's rule that the client never picks the bucket). So an hourly round
+    that is started in the last two minutes of an hour, or results that stay open past the hour, put the score on
+    the NEXT hour's board, where it ranks against players of a different puzzle. The device fallback board
+    (getHourlyLeaderboard in lib/utils/leaderboardUtils.ts) also files by submission time.
+    The fix stays on the client and keeps T2's server-clock rule.
+    Span (Rule 19 merits test): the player-facing claim holds only when the results pass the round's puzzle id AND
+    the score form checks it; the first test below plays a whole round through GameBoard, so it fails if either file
+    is left unchanged. One invariant, unsatisfiable piecewise, hence risk high with band_meaning span.
+    1. components/score-submission.tsx takes a new optional prop leaderboardPuzzleId (the round's puzzle id). It
+       exports one pure helper, isLeaderboardOpen(puzzleId: string, now: number = Date.now()): boolean, that returns
+       puzzleId === currentPuzzleId("hourly", now) (lib/utils/puzzleClock.ts). It also exports one constant,
+       LEADERBOARD_CLOSED = "This puzzle's hour has ended, so its leaderboard is closed and your score was not sent."
+    2. When leaderboardPuzzleId is given and isLeaderboardOpen(leaderboardPuzzleId) is false, the component renders
+       no initials form: it renders {LEADERBOARD_CLOSED} in a role="status" element and one "Continue" button that
+       calls onSkip. handleSubmit checks isLeaderboardOpen again before it calls submitLeaderboardEntry, so a player
+       who is typing initials as the hour turns gets the same closed view, and nothing is sent or saved on the device.
+       With no leaderboardPuzzleId, or an open hour, the form, the submit and its results stay exactly as they are.
+    3. components/game-over-modal.tsx passes leaderboardPuzzleId={puzzleDate} to ScoreSubmission. Nothing else
+       changes there: the form is still offered only for hourly rounds whose results were not reopened.
+    4. __tests__/leaderboardHour.test.tsx fakes only Date (vi.useFakeTimers({ toFake: ["Date"] })), stubs fetch with
+       vi.fn, and uses the helpers from __tests__/mount.ts.
+       Test "WORDISLES-T22 a score from an hour that has ended is not sent to the next hour's leaderboard" mounts
+       <Provider store={store}><GameBoard /></Provider> with island-map mocked, the way
+       __tests__/scoreEveryRound.test.tsx does. It starts the hourly round at 12:59:00 UTC on 2026-12-23, moves the
+       clock to 13:00:30 UTC, then jumps to the round's last second and ticks it out. The page contains
+       LEADERBOARD_CLOSED, has no "Submit Score" button, and fetch is never called with POST /api/leaderboard.
+       Test "WORDISLES-T22 a score from the current hour's puzzle is still sent" mounts ScoreSubmission at 12:30 UTC
+       with leaderboardPuzzleId "2026-12-23-12"; typing initials and pressing "Submit Score" calls fetch with
+       POST /api/leaderboard. The file also checks isLeaderboardOpen at 12:59:59 and 13:00:00 UTC for that id.
+    Do not change app/api/leaderboard/route.ts, lib/services/leaderboardValidation.ts, lib/redis/client.ts,
+    lib/utils/leaderboardUtils.ts, lib/slices/gameSlice.ts, which puzzles may submit a score, the scoring or saved
+    progress. Do not touch components/leaderboard-display.tsx (WORDISLES-T21's labels).
+    INVARIANT hourly-save-offered: every hour's puzzle still offers to save its score when its results open within the hour.
+  acceptance:
+    - claim: "A player whose round ran past the hour is told the hour's leaderboard has closed, and the score does not land on the next hour's board."
+      proof: "unit test: WORDISLES-T22 a score from an hour that has ended is not sent to the next hour's leaderboard"
+    - claim: "A score from the current hour's puzzle is still sent to the shared leaderboard."
+      proof: "unit test: WORDISLES-T22 a score from the current hour's puzzle is still sent"
+    - claim: "The results pass the round's puzzle id to the score form."
+      proof: "grep: leaderboardPuzzleId={puzzleDate} in components/game-over-modal.tsx"
+    - claim: "The score form checks the puzzle's hour before it sends."
+      proof: "grep: isLeaderboardOpen( in components/score-submission.tsx"
+    - claim: "invariant:hourly-save-offered every hour's puzzle still offers to save its score when its results open within the hour."
+      kind: guard
+      proof: "unit test: offers to save the score of every hour's puzzle, not only the first"
+  rationale: |
+    Roadmap goal 2, "A round that feels fair" (decided): "each leaderboard ranks scores from its own period." This is
+    the earliest goal with work left. The hourly board's period is one hour's puzzle, but a round that runs past the
+    hour, or results left open past it, put the score on the next hour's board, next to scores from another board.
+    Source: https://github.com/craigoley/v0-word-archipelago/blob/HEAD/plan/roadmap.md
+    What the user notices: a player who finishes the 12:00 puzzle after 13:00 is told that the puzzle's hour has
+    ended and its leaderboard is closed, instead of being asked for initials and seeing the score sent to the 13:00
+    board. Players on the 13:00 board no longer see scores from the 12:00 puzzle among theirs. A player who finishes
+    within the hour sees no change.
+    Risk high, band span: one cross-file invariant (the results hand the form the puzzle id, the form refuses a closed
+    hour) that the whole-round test can only pass with both files changed; split, neither half changes what a player sees.
+    Settled by lookup: is this already filed or decided? -> no; WORDISLES-T2 (merged) made the server's clock pick
+      the bucket, and WORDISLES-T21 (merged) renamed the tabs. No task in plan/tasks.d/ edits score-submission.tsx,
+      and plan/tasks.yaml holds no tasks.
+    Settled by lookup: does a round keep its board when the hour changes? -> yes; checkForNewPuzzle returns early
+      while gameActive or gameOver (lib/slices/gameSlice.ts), pinned by "keeps the board, objectives, words and score
+      during a round" and "keeps the results on screen after time runs out" (__tests__/hourChange.test.ts).
+    Settled by lookup: which hour does a sent score land in? -> the server's hour when it arrives,
+      hourBucketKey(Date.now()) in app/api/leaderboard/route.ts; the client's timestamp is not used.
+    Settled by lookup: should the server instead file the score under the puzzle's hour? -> no; WORDISLES-T2's design
+      says "The client's own timestamp never picks the bucket", and the route says a client can't choose which board
+      it lands on. This task keeps that rule and changes only what the client sends.
+    Settled by lookup: do puzzle ids and buckets use the same hours? -> yes; currentPuzzleId uses UTC
+      (lib/utils/puzzleClock.ts) and hourBucketKey uses whole hours since the epoch (lib/redis/client.ts).
+    Settled by lookup: is the prop name new? -> yes; leaderboardPuzzleId, isLeaderboardOpen and LEADERBOARD_CLOSED
+      appear nowhere in the tree, while puzzleId={puzzleDate} already exists for DailyResult in game-over-modal.tsx.
+    Settled by lookup: is goal 1 left? -> no; see WORDISLES-T13's rationale (shared boards, device streak and best
+      score, past days once each, random boards and no replay all exist).
+    Settled by lookup: is goal 3 left? -> nothing found worth a task; see WORDISLES-T21's rationale, plus the time
+      warnings (WORDISLES-T20, merged) in components/compact-top-bar.tsx.
+    Settled by lookup: is a guard for offering the save already in main? -> yes; "offers to save the score of every
+      hour's puzzle, not only the first" (__tests__/scoreEveryRound.test.tsx) plays at 12:30 and again at 13:00,
+      each inside its own hour, so it still passes.
+    Settled by lookup: is this out of scope under "Not now"? -> no; it adds no service and no server data, and
+      changes neither scoring nor saved progress.
