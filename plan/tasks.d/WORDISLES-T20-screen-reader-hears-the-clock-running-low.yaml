@@ -1,0 +1,67 @@
+- id: WORDISLES-T20
+  title: "screen reader: a player hears when less than a minute, 30 seconds and 10 seconds are left"
+  repo: v0-word-archipelago
+  type: implement
+  status: queued
+  attempts: 0
+  origin: architect
+  verify: auto
+  priority: 1
+  risk: low
+  files:
+    - components/compact-top-bar.tsx
+    - __tests__/timeWarning.test.tsx
+  design: |
+    The two-minute clock is shown only in components/compact-top-bar.tsx, as a role="timer" element whose text
+    changes every second. role=timer is not a live region, so a screen reader says nothing as the time runs down. The
+    page's only live region (the sr-only aria-live block in components/game-board.tsx) speaks the game message and
+    the word being spelled, never the time. A screen reader player who keeps to the islands learns that the round is
+    ending only when the results open.
+    1. components/compact-top-bar.tsx exports one pure helper, timeWarning(seconds: number): string. It returns
+       "Less than 10 seconds left" when seconds < 10, "Less than 30 seconds left" when seconds < 30, "Less than a
+       minute left" when seconds < 60, and "" otherwise.
+    2. Next to the role="timer" element, the top bar always renders one visually hidden (sr-only) element with
+       aria-live="polite" whose text is {timeWarning(timeLeft)}. It is in the page from the round's start, empty, so
+       a screen reader speaks each warning once when its text changes. The visible time, its look and the progress
+       bar do not change.
+    3. __tests__/timeWarning.test.tsx tests timeWarning for 90, 60, 59, 30, 29, 10 and 9 seconds. It also mounts
+       CompactTopBar with timeLeft 25 and gameActive true inside a Provider with a fresh store (configureStore with the
+       game reducer, as __tests__/keyboardHelp.test.tsx does) and expects an aria-live="polite" element whose text is
+       "Less than 30 seconds left". Its test titles are "WORDISLES-T20 timeWarning names the time left at a minute, 30
+       seconds and 10 seconds" and "WORDISLES-T20 the top bar says the time warning in a polite live region".
+    Do not change components/game-board.tsx, the timer hook (lib/hooks/use-game-timer.ts), any reducer, the round's
+    length or the scoring. Do not touch components/island-map.tsx or lib/slices/gameSlice.ts (open PR #211),
+    components/floating-game-controls.tsx (WORDISLES-T15) or components/mobile-settings-sheet.tsx (open PR #216).
+    INVARIANT timer-still-shown: a round in play still shows the role=timer clock.
+  acceptance:
+    - claim: "The time warning names the time left at a minute, 30 seconds and 10 seconds, and says nothing before."
+      proof: "unit test: WORDISLES-T20 timeWarning names the time left at a minute, 30 seconds and 10 seconds"
+    - claim: "A screen reader hears the time warning without leaving the board."
+      proof: "unit test: WORDISLES-T20 the top bar says the time warning in a polite live region"
+    - claim: "The top bar renders the warning from the shared helper."
+      proof: "grep: timeWarning(timeLeft) in components/compact-top-bar.tsx"
+    - claim: "invariant:timer-still-shown a round in play still shows the role=timer clock."
+      kind: guard
+      proof: "unit test: offers no reset during the daily round, but does during an hourly one"
+  rationale: |
+    Roadmap goal 3, "Learned in the first round" (decided): "A new player understands how islands connect and scores a
+    word without help, by touch, keyboard or screen reader." This is the earliest goal with work left. Goals 4 and 5 are
+    proposed and are already built (WORDISLES-T8 and T9, merged).
+    Source: https://github.com/craigoley/v0-word-archipelago/blob/HEAD/plan/roadmap.md
+    What the user notices: a screen reader player hears "Less than a minute left", then "Less than 30 seconds left",
+    then "Less than 10 seconds left" while spelling, so they can submit the word in hand before time runs out. Today
+    they hear nothing about the clock until the results open. Sighted players see no change.
+    Settled by lookup: is this already filed or decided? -> no; WORDISLES-T1 to T16 (plan/tasks.d/) cover the word
+      list, period boards, best word, CLAUDE.md, share image, review workflow, next-pick marks, longest words, share
+      row, key help, share tool load, live word colour, animation library (open PR #211), Notifications region, How to
+      Play before the round and the link rule (open PR #216). None edits compact-top-bar.tsx or speaks the time.
+    Settled by lookup: does anything speak the time today? -> no; the clock is role="timer" in
+      components/compact-top-bar.tsx, and the only aria-live region (components/game-board.tsx) holds the game message
+      and the spelled word. No "seconds left" text exists under components/, lib/ or app/.
+    Settled by lookup: is goal 1 or goal 2 left? -> no; see WORDISLES-T13's and T15's rationale (same lookups).
+    Settled by lookup: is a guard for the shown clock already in main? -> yes; "offers no reset during the daily round,
+      but does during an hourly one" (__tests__/dailyOnce.test.tsx) starts a round and finds the role=timer element.
+    Settled by lookup: is this out of scope under "Not now"? -> no; it changes neither scoring nor saved progress nor
+      the round's length, adds no service and no way to type words.
+    Edits different files from the open pull requests #211 (island-map.tsx, gameSlice.ts) and #216
+    (mobile-settings-sheet.tsx) and from WORDISLES-T15 (floating-game-controls.tsx), so it can be built at the same time.
