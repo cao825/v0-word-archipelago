@@ -3,6 +3,24 @@ import { isOver, isSavedRound, type SavedRound } from "../services/savedRound"
 import { currentPuzzleId, pastDailyIds } from "./puzzleClock"
 
 export const ROUNDS_KEY = "wordArchipelago_dailyRound"
+const TAB_PUZZLE_KEY = "wordArchipelago_tabPuzzle"
+
+/** The puzzle that this tab played last. It outlives a reload, and other tabs have their own. */
+export function loadTabPuzzle(): string | null {
+  try {
+    return sessionStorage.getItem(TAB_PUZZLE_KEY)
+  } catch {
+    return null
+  }
+}
+
+export function saveTabPuzzle(puzzleId: string): void {
+  try {
+    sessionStorage.setItem(TAB_PUZZLE_KEY, puzzleId)
+  } catch (error) {
+    console.error("Could not note this tab's puzzle:", error)
+  }
+}
 
 /** Read the rounds saved on this device, by puzzle id. Damaged ones are left out. */
 export function loadRounds(): Record<string, SavedRound> {

@@ -24,7 +24,7 @@ import { useGameTimer } from "@/lib/hooks/use-game-timer"
 import { usePuzzleChecker } from "@/lib/hooks/use-puzzle-checker"
 import { useSavedRound } from "@/lib/hooks/use-saved-round"
 import { useViewport } from "@/lib/hooks/use-viewport"
-import type { SavedRound } from "@/lib/services/savedRound"
+import { isOver, type SavedRound } from "@/lib/services/savedRound"
 import { hideLetters } from "@/lib/services/hiddenBoard"
 import { claimRound } from "@/lib/utils/claimRound"
 import { loadRounds } from "@/lib/utils/roundStorage"
@@ -213,8 +213,17 @@ export default function GameBoard() {
     dispatch(resetSelection())
   }
 
+  // The answer can come after the round has ended or another was opened: the reducer checks
+  const noteRoundStart = (puzzleId: string) => {
+    void claimRound(puzzleId).then((elapsedMs) => {
+      if (elapsedMs !== null) dispatch(alignRoundStart({ puzzleId, elapsedMs }))
+    })
+  }
+
   const handleOpenRound = (saved: SavedRound) => {
     dispatch(restoreRound(saved))
+    // The page may have closed before the server answered, and without its answer the score is not shared
+    if (saved.mode === "hourly" && !isOver(saved)) noteRoundStart(saved.puzzleId)
     setRound((previous) => previous + 1)
     lastScoreRef.current = saved.score
     prevCompletedObjectivesCountRef.current = saved.completedObjectives.length
@@ -257,12 +266,7 @@ export default function GameBoard() {
 
     setPickerNotice("")
     dispatch(startGame())
-    if (puzzleMode === "hourly") {
-      const puzzleId = currentPuzzleId("hourly")
-      void claimRound(puzzleId).then((elapsedMs) => {
-        if (elapsedMs !== null) dispatch(alignRoundStart({ puzzleId, elapsedMs }))
-      })
-    }
+    if (puzzleMode === "hourly") noteRoundStart(currentPuzzleId("hourly"))
     setRound((previous) => previous + 1)
     lastScoreRef.current = 0
     lastFoundWordRef.current = ""

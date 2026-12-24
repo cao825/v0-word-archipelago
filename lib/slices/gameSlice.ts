@@ -175,6 +175,14 @@ const loadPuzzle = (state: GameState, puzzleId: string): boolean => {
 const loadCurrentPuzzle = (state: GameState): boolean =>
   isClockMode(state.puzzleMode) && loadPuzzle(state, currentPuzzleId(state.puzzleMode))
 
+/** The clock has run out: stop play and show the results. */
+function endRound(state: GameState) {
+  state.gameActive = false
+  state.gameOver = true
+  state.preserveFinalState = true
+  state.message = "Time's up!"
+}
+
 export const gameSlice = createSlice({
   name: "game",
   initialState,
@@ -408,13 +416,7 @@ export const gameSlice = createSlice({
       if (state.gameActive && state.timeLeft > 0) {
         // A shared puzzle's clock keeps running while the page is closed or asleep
         state.timeLeft = state.roundEndsAt === null ? state.timeLeft - 1 : secondsLeft(state.roundEndsAt)
-
-        if (state.timeLeft === 0) {
-          state.gameActive = false
-          state.gameOver = true // Set gameOver to true instead of resetting
-          state.preserveFinalState = true // Preserve the final state
-          state.message = "Time's up!"
-        }
+        if (state.timeLeft === 0) endRound(state)
       }
     },
 
@@ -456,14 +458,21 @@ export const gameSlice = createSlice({
     /**
      * The server remembers when this browser first started the hourly puzzle. If the
      * round on the board started later, it is a second try, so it gets only the time
-     * that the first one had left.
+     * that the first one had left. With none left, it ends here.
      */
-    alignRoundStart: (state, action: PayloadAction<{ puzzleId: string; elapsedMs: number }>) => {
-      const { puzzleId, elapsedMs } = action.payload
-      if (!state.gameActive || state.roundEndsAt === null || state.gameTimestamp !== puzzleId) return
+    alignRoundStart: {
+      prepare: (answer: { puzzleId: string; elapsedMs: number }) => ({ payload: { ...answer, now: Date.now() } }),
+      reducer: (state, action: PayloadAction<{ puzzleId: string; elapsedMs: number; now: number }>) => {
+        const { puzzleId, elapsedMs, now } = action.payload
+        if (!state.gameActive || state.roundEndsAt === null || state.gameTimestamp !== puzzleId) return
 
-      const firstRoundEndsAt = Date.now() + GAME_DURATION_SECONDS * 1000 - elapsedMs
-      if (state.roundEndsAt - firstRoundEndsAt > ROUND_START_TOLERANCE_MS) state.roundEndsAt = firstRoundEndsAt
+        const firstRoundEndsAt = now + GAME_DURATION_SECONDS * 1000 - elapsedMs
+        if (state.roundEndsAt - firstRoundEndsAt <= ROUND_START_TOLERANCE_MS) return
+
+        state.roundEndsAt = firstRoundEndsAt
+        state.timeLeft = secondsLeft(firstRoundEndsAt, now)
+        if (state.timeLeft === 0) endRound(state)
+      },
     },
 
     /** Go back to a round saved on this device, running or finished. */

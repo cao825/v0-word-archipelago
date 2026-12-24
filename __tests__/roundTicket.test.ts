@@ -157,7 +157,13 @@ describe("a second try in the same browser", () => {
   it("a second try gets only the time that the first one had left", () => {
     const aligned = gameReducer(playing(), alignRoundStart({ puzzleId: PUZZLE, elapsedMs: 90_000 }))
 
-    expect(aligned.roundEndsAt).toBe(NOON + 30_000)
+    expect(aligned).toMatchObject({ roundEndsAt: NOON + 30_000, timeLeft: 30, gameActive: true })
+  })
+
+  it("a second try after the first clock ran out ends at once", () => {
+    const aligned = gameReducer(playing(), alignRoundStart({ puzzleId: PUZZLE, elapsedMs: 300_000 }))
+
+    expect(aligned).toMatchObject({ timeLeft: 0, gameActive: false, gameOver: true })
   })
 
   it("a slow connection takes no time from a first try", () => {

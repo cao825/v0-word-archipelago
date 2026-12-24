@@ -4,6 +4,8 @@ import { HOUR_MS, currentPuzzleId } from "@/lib/utils/puzzleClock"
 
 /** How far a player's clock may be from the server's when the hour turns. */
 const CLOCK_DIFFERENCE_MS = 60_000
+/** Long enough for a round that starts just before the hour turns; an older ticket proves nothing. */
+const ROUND_COOKIE_LIFETIME_MS = 2 * HOUR_MS
 
 /**
  * Notes the start of an hourly round, and answers how long ago this browser first started
@@ -33,7 +35,7 @@ export async function POST(request: Request) {
     secure: process.env.NODE_ENV === "production",
     sameSite: "strict",
     path: "/api",
-    maxAge: (2 * HOUR_MS) / 1000,
+    maxAge: ROUND_COOKIE_LIFETIME_MS / 1000,
   })
   return response
 }

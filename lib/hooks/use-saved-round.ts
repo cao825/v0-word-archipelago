@@ -4,7 +4,7 @@ import { useEffect, useEffectEvent, useMemo } from "react"
 import { useAppDispatch, useAppSelector } from "./hooks"
 import { restoreRound } from "../slices/gameSlice"
 import { isOver, roundToResume, toSavedRound, type SavedRound } from "../services/savedRound"
-import { ROUNDS_KEY, loadRounds, saveRound } from "../utils/roundStorage"
+import { ROUNDS_KEY, loadRounds, loadTabPuzzle, saveRound, saveTabPuzzle } from "../utils/roundStorage"
 import { saveDailyResult } from "../utils/dailyStatsStorage"
 import { currentPuzzleId } from "../utils/puzzleClock"
 
@@ -29,7 +29,12 @@ export function useSavedRound(onResume: (round: SavedRound) => void) {
       }
     }
 
-    const unfinished = roundToResume(rounds, [currentPuzzleId("daily"), currentPuzzleId("hourly")])
+    const unfinished = roundToResume(
+      rounds,
+      [currentPuzzleId("daily"), currentPuzzleId("hourly")],
+      Date.now(),
+      loadTabPuzzle(),
+    )
     if (unfinished) onResume(unfinished)
   })
 
@@ -51,6 +56,8 @@ export function useSavedRound(onResume: (round: SavedRound) => void) {
 
   useEffect(() => {
     const round: SavedRound | null = JSON.parse(roundJson)
-    if (round) saveRound(round)
+    if (!round) return
+    saveRound(round)
+    saveTabPuzzle(round.puzzleId)
   }, [roundJson])
 }

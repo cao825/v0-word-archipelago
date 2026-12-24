@@ -62,11 +62,18 @@ export const isOver = (round: SavedRound, now: number = Date.now()): boolean =>
 /**
  * The round that opening the game should go straight back to: its clock is still
  * running, or it is a current puzzle's and ran out before the player saw the results.
+ * When there are several, the one that this tab was playing comes first.
  */
-export function roundToResume(rounds: SavedRound[], currentIds: string[], now: number = Date.now()): SavedRound | undefined {
-  return rounds
+export function roundToResume(
+  rounds: SavedRound[],
+  currentIds: string[],
+  now: number = Date.now(),
+  tabPuzzleId: string | null = null,
+): SavedRound | undefined {
+  const unfinished = rounds
     .filter((round) => !round.finished && (!isOver(round, now) || currentIds.includes(round.puzzleId)))
-    .sort((a, b) => b.endsAt - a.endsAt)[0]
+    .sort((a, b) => b.endsAt - a.endsAt)
+  return unfinished.find((round) => round.puzzleId === tabPuzzleId) ?? unfinished[0]
 }
 
 const isCount = (value: unknown): boolean => Number.isFinite(value) && (value as number) >= 0

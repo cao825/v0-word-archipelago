@@ -51,6 +51,7 @@ const playRound = async (store: Store) => {
 
 beforeEach(() => {
   window.localStorage.clear()
+  window.sessionStorage.clear()
   // Only the date is fake, so the page's own timers still run
   vi.useFakeTimers({ toFake: ["Date"], now: Date.UTC(2026, 11, 23, 12, 30) })
 })
@@ -99,6 +100,31 @@ describe("a finished hourly puzzle", () => {
     const reopened = await openPage()
 
     expect(reopened.getState().game).toMatchObject({ gameTimestamp: HOUR_ID, gameActive: true, timeLeft: 70 })
+  })
+
+  it("a reload goes back to the round that this tab was playing, not to one that another tab started later", async () => {
+    const store = await openPage()
+    await pressStart()
+    const hourly = toSavedRound(store.getState().game)!
+    unmountAll()
+    saveRound({ ...hourly, puzzleId: "2026-12-23", mode: "daily", endsAt: hourly.endsAt + 20_000 })
+
+    expect((await openPage()).getState().game).toMatchObject({ gameTimestamp: HOUR_ID, gameActive: true })
+  })
+
+  it("a reload before the server noted the start asks again, so that the score can be shared", async () => {
+    const answers = vi.fn((_url: string, _init?: RequestInit) => new Promise<Response>(() => {}))
+    vi.stubGlobal("fetch", answers)
+    await openPage()
+    await pressStart()
+    unmountAll()
+    answers.mockClear()
+
+    await openPage()
+
+    const starts = answers.mock.calls.filter(([url]) => url === "/api/round")
+    expect(starts.map(([, init]) => init?.body)).toEqual([JSON.stringify({ puzzle_id: HOUR_ID })])
+    vi.unstubAllGlobals()
   })
 
   it("an hourly round that ran out while the page was closed shows its result", async () => {
