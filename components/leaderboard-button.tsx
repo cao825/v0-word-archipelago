@@ -18,7 +18,7 @@ export default function LeaderboardButton({ isVisible = true }: LeaderboardButto
     <>
       <button
         onClick={() => setIsOpen(true)}
-        className="fixed bottom-32 right-4 z-10 bg-amber-500 hover:bg-amber-600 text-white p-3 rounded-full shadow-lg transition-all duration-300 flex items-center justify-center"
+        className="fixed bottom-7 right-4 z-10 bg-amber-500 hover:bg-amber-600 text-white p-3 rounded-full shadow-lg transition-all duration-300 flex items-center justify-center"
         aria-label="View Leaderboard"
       >
         <Trophy className="h-5 w-5" />

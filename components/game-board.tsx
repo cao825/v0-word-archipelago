@@ -43,6 +43,7 @@ import IslandMap from "./island-map"
 import ObjectivesList from "./objectives-list"
 import FoundWordsList from "./found-words-list"
 import WordControls from "./word-controls"
+import NoticeStack from "./notice-stack"
 import LiveWordDisplay from "./live-word-display"
 import AudioManager from "./audio-manager"
 import PointsAnimation from "./points-animation"
@@ -435,7 +436,6 @@ export default function GameBoard() {
           isVisible={pointsAnimation.isVisible}
           onComplete={handlePointsAnimationComplete}
         />
-        <ObjectiveCompleteNotification />
 
         <Activity mode={showGameNotification ? "visible" : "hidden"}>
           <GameNotification
@@ -445,19 +445,22 @@ export default function GameBoard() {
           />
         </Activity>
 
-        <WordFoundToast
-          word={wordFoundToast.word}
-          points={wordFoundToast.points}
-          isVisible={wordFoundToast.visible}
-          onClose={handleCloseWordFoundToast}
-          comboCount={comboCount}
-          multiplier={highestMultiplier}
-        />
-        <MiniAchievement
-          title={miniAchievement.title}
-          isVisible={miniAchievement.visible}
-          onClose={handleCloseMiniAchievement}
-        />
+        <NoticeStack>
+          <WordFoundToast
+            word={wordFoundToast.word}
+            points={wordFoundToast.points}
+            isVisible={wordFoundToast.visible}
+            onClose={handleCloseWordFoundToast}
+            comboCount={comboCount}
+            multiplier={highestMultiplier}
+          />
+          <MiniAchievement
+            title={miniAchievement.title}
+            isVisible={miniAchievement.visible}
+            onClose={handleCloseMiniAchievement}
+          />
+          <ObjectiveCompleteNotification />
+        </NoticeStack>
         <LeaderboardButton isVisible={!gameActive} />
 
         {gameActive && (
@@ -519,7 +522,8 @@ export default function GameBoard() {
                 {GAME_DURATION_SECONDS / 60} minutes.
                 {isDayMode(puzzleMode) && " You can play this puzzle once, and its clock does not stop if you leave."}
               </p>
-              <p className="px-4 pt-2 text-center text-sm text-sky-100">{KEYBOARD_HELP}</p>
+              {/* A phone has no keyboard, and the space lets the board clear the Start button */}
+              <p className="px-4 pt-2 text-center text-sm text-sky-100 pointer-coarse:hidden">{KEYBOARD_HELP}</p>
             </div>
           )}
 
@@ -566,6 +570,9 @@ export default function GameBoard() {
             />
           )}
         </div>
+
+        {/* Room to scroll the board clear of the buttons pinned to the bottom of the screen */}
+        {!gameActive && !gameOver && <div className="h-20" />}
 
         {!gameOver && (
           <FloatingGameControls
