@@ -50,7 +50,7 @@ Part of the OleyArcade fleet — but a DOM/Redux web app, not a Three.js game (s
 
 ## Playing the game
 
-`pnpm play` plays whole rounds in a real browser (touch, mouse, keyboard) and writes what it saw to
+`pnpm play` plays whole rounds in a real browser (taps, swipes, mouse, keyboard) and writes what it saw to
 `play-report/`: `report.json` and pictures. It takes about two and a half minutes. Run it when a change touches
 how a round looks or plays, and look at the pictures. `play.yml` runs the same on GitHub for every change to the
 game, and the fleet can start it there at any time. It never sends a score. The drawing is done in software there,
@@ -59,8 +59,8 @@ so its frame times say nothing about how smooth the game is.
 ## Not applicable (fleet game-engine rules — N/A here, with reason)
 
 This is a **turn-based Redux + DOM** word game. The board is one 2D canvas:
-`components/island-map.tsx` draws it with `getContext("2d")` and runs a
-`requestAnimationFrame` loop that animates the water. There is still no WebGL and
+`components/board-painter.ts` draws it with `getContext("2d")`, and `components/island-map.tsx`
+turns swipes and taps into picked islands and runs the `requestAnimationFrame` loop that animates the water. There is still no WebGL and
 no three.js. Game rules advance only on Redux actions; the water loop is cosmetic
 and does not change game state. Work inside that loop must not allocate per frame
 without need, and the loop must stop when the board is not shown. So the sibling
@@ -72,7 +72,7 @@ game rules do NOT apply, except as stated here:
   there is no `input → update → render` loop; gameplay advances on Redux actions.
 - **No procedural geometry / synthesized-audio / zero-assets rules** — UI is
   DOM + CSS (Tailwind).
-- **No twin-stick / joystick / touch-keyboard parity** — input is tap-to-select;
+- **No twin-stick / joystick / touch-keyboard parity** — input is swipe or tap to select;
   the app is already mobile-responsive via CSS.
 
 ## Deployment

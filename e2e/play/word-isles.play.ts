@@ -1,15 +1,17 @@
-import { expect, test, type Locator, type Page } from "@playwright/test"
+import { expect, test, type CDPSession, type Locator, type Page } from "@playwright/test"
 import { GAME_DURATION_SECONDS, MIN_WORD_LENGTH } from "../../lib/constants"
 import { hasWordStartingWith, validateWord } from "../../lib/services/dictionaryService"
 import { PlayRecorder } from "./recorder"
 
-// Plays whole rounds the way a person does: read the board, think, tap islands, submit, see the results.
+// Plays whole rounds the way a person does: read the board, think, tap or swipe over islands, submit, see the results.
 // The board is a canvas, but the buttons laid over it for screen readers name every island and its links.
 
 /** How long this player looks for the next word. A person needs a few seconds too. */
 const THINKING_MS = 3500
 /** Slower than the 300 ms in which two taps on one island submit the word. */
 const TAP_GAP_MS = 350
+/** How long a finger that swipes takes over each letter. */
+const SWIPE_GAP_MS = 120
 const LONGEST_WORD = 6
 /** The hour makes the puzzle, so a player that always starts at this time gets the same one, and two plays can be compared. */
 const SAME_PUZZLE_AT = Date.parse("2026-12-24T15:05:00Z")
@@ -142,6 +144,47 @@ const pressByKeys: Press = async (page, button) => {
   throw new Error(`the keyboard cannot reach ${button}`)
 }
 
+/**
+ * A player who spells a whole word with one finger: down on the first letter, over the others, and up to send it.
+ * Playwright's own touchscreen can only tap.
+ */
+function swiping(): Pick<Player, "press" | "pick" | "submit" | "clear"> {
+  let finger: { x: number; y: number } | null = null
+  // The browser forgets a touch when the session that began it closes
+  let session: CDPSession | null = null
+  const send = async (page: Page, type: "touchStart" | "touchMove" | "touchEnd" | "touchCancel", point?: { x: number; y: number }) => {
+    session ??= await page.context().newCDPSession(page)
+    await session.send("Input.dispatchTouchEvent", { type, touchPoints: point ? [point] : [] })
+  }
+  const lift = async (page: Page, type: "touchEnd" | "touchCancel") => {
+    if (finger) await send(page, type)
+    finger = null
+  }
+
+  return {
+    press: (_, button) => button.tap(),
+    pick: async (page, index, first) => {
+      const island = await islandFor(page, index, first)
+      const box = await island?.boundingBox()
+      if (!island || !box) return "not offered"
+      const to = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+      if (first || !finger) {
+        await send(page, "touchStart", to)
+      } else {
+        const from = finger
+        for (const share of [0.25, 0.5, 0.75, 1]) {
+          await send(page, "touchMove", { x: from.x + (to.x - from.x) * share, y: from.y + (to.y - from.y) * share })
+        }
+      }
+      finger = to
+      await page.waitForTimeout(SWIPE_GAP_MS)
+      return answerOf(island)
+    },
+    submit: (page) => lift(page, "touchEnd"),
+    clear: (page) => lift(page, "touchCancel"),
+  }
+}
+
 /** A player with a finger or a mouse submits and clears with the buttons under the board. */
 function pointing(press: Press): Pick<Player, "press" | "submit" | "clear"> {
   return {
@@ -157,6 +200,7 @@ function pointing(press: Press): Pick<Player, "press" | "submit" | "clear"> {
 
 const players: Player[] = [
   { name: "phone, touch", input: "touch", phone: true, puzzle: "the same every time", pick: tap, ...pointing((_, button) => button.tap()) },
+  { name: "phone, one swipe for each word", input: "touch", phone: true, puzzle: "the same every time", ...swiping() },
   { name: "computer, mouse", input: "mouse", puzzle: "the same every time", pick: click, ...pointing((_, button) => button.click()) },
   {
     name: "computer, keyboard only",

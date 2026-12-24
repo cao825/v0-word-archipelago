@@ -17,11 +17,17 @@ declare global {
 
 // Audio player interface that works with both HTML Audio and Web Audio API
 interface AudioPlayer {
-  play: () => Promise<void>
+  /** Step is how many letters the word has, for the sound of a pick. */
+  play: (step?: number) => Promise<void>
   pause?: () => void
   currentTime?: number
   volume?: number
 }
+
+/** Each letter of a word sounds a step higher, on a scale where no two notes clash. */
+const PICK_NOTES = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.51]
+/** A tick that a hand feels and an ear does not. Phones that can't do it ignore it. */
+const PICK_BUZZ_MS = 8
 
 // Create a Web Audio API based sound generator
 const createWebAudioSound = (type: "success" | "error" | "objective" | "select" | "combo" | "ambient"): AudioPlayer => {
@@ -40,7 +46,7 @@ const createWebAudioSound = (type: "success" | "error" | "objective" | "select" 
     return audioCtx
   }
 
-  const play = async (): Promise<void> => {
+  const play = async (step = 1): Promise<void> => {
     const ctx = getAudioContext()
     if (!ctx) return Promise.resolve()
 
@@ -63,8 +69,7 @@ const createWebAudioSound = (type: "success" | "error" | "objective" | "select" 
           playAscending(ctx, [440, 554.37, 659.25], 0.15, 0.3)
           break
         case "select":
-          // Click sound for selection
-          playTone(ctx, 1200, 0.05, 0.1)
+          playTone(ctx, PICK_NOTES[Math.min(step, PICK_NOTES.length) - 1], 0.08, 0.18)
           break
         case "ambient":
           // Ambient ocean noise
@@ -319,8 +324,11 @@ export default function AudioManager() {
 
     // Only play sound when a new island is selected (length increases)
     if (selectedIslands.length > prevSelectedLength.current) {
+      navigator.vibrate?.(PICK_BUZZ_MS)
       try {
-        selectSoundRef.current.play().catch((err) => console.warn("Error playing select sound:", err))
+        selectSoundRef.current
+          .play(selectedIslands.length)
+          .catch((err) => console.warn("Error playing select sound:", err))
       } catch (error) {
         console.warn("Error playing select sound:", error)
       }

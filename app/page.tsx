@@ -38,7 +38,8 @@ const AppContent = memo(function AppContent() {
 
   return (
     <main className={`min-h-screen ${bgGradient} text-white pb-6 font-sans`}>
-      <header className="pt-4 px-4 text-center">
+      {/* A phone on its side needs the height for the board */}
+      <header className="px-4 pt-4 text-center [@media(max-height:500px)]:sr-only">
         <h1 className="text-2xl font-light tracking-tight text-white">
           <span className="font-bold text-amber-400">WORD</span> ISLES
         </h1>
