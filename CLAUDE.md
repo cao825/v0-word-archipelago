@@ -48,6 +48,14 @@ Part of the OleyArcade fleet — but a DOM/Redux web app, not a Three.js game (s
   (e.g. don't weaken a test to hide a real bug, or mock around a real defect).
 - A change isn't done until tsc + test + lint are all green.
 
+## Playing the game
+
+`pnpm play` plays whole rounds in a real browser (touch, mouse, keyboard) and writes what it saw to
+`play-report/`: `report.json` and pictures. It takes about two and a half minutes. Run it when a change touches
+how a round looks or plays, and look at the pictures. `play.yml` runs the same on GitHub for every change to the
+game, and the fleet can start it there at any time. It never sends a score. The drawing is done in software there,
+so its frame times say nothing about how smooth the game is.
+
 ## Not applicable (fleet game-engine rules — N/A here, with reason)
 
 This is a **turn-based Redux + DOM** word game. The board is one 2D canvas:
