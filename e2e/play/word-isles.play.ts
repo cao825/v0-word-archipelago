@@ -17,8 +17,11 @@ interface SeenIsland {
   links: string[]
 }
 
-/** "ignored" is a fault: the board offered the island, the player picked it, and nothing happened. */
-type Picked = "picked" | "not offered" | "ignored"
+/**
+ * "ignored" is a fault: the board offered the island, the player picked it, and nothing happened.
+ * "not reached" says less: this player's own walk with the arrow keys did not end on the island.
+ */
+type Picked = "picked" | "not offered" | "not reached" | "ignored"
 type PickIsland = (page: Page, island: number, first: boolean) => Promise<Picked>
 type Press = (page: Page, button: Locator) => Promise<void>
 
@@ -119,7 +122,7 @@ const typeKeys: PickIsland = async (page, index, first) => {
     })
     await page.keyboard.press(key)
   }
-  return "ignored"
+  return "not reached"
 }
 
 /** Walks to a button with Tab and presses it with Enter. */
@@ -212,6 +215,7 @@ for (const player of players) {
         const accepted: string[] = []
         const refused: string[] = []
         const ignored: string[] = []
+        const notReached: string[] = []
         for (const [word, ways] of words) {
           await page.waitForTimeout(THINKING_MS)
           if (Date.now() > deadline || (await results.isVisible())) break
@@ -223,6 +227,11 @@ for (const player of players) {
               ignored.push(word)
               recorder.saw(`the board did not take a letter of "${word}"`)
               if (ignored.length === 1) await recorder.shot(`the board did not take a letter of ${word}`)
+              await player.clear(page)
+            }
+            if (picked === "not reached") {
+              notReached.push(word)
+              recorder.saw(`the arrow keys did not get to a letter of "${word}"`)
               await player.clear(page)
             }
             if (picked !== "picked") continue
@@ -251,6 +260,7 @@ for (const player of players) {
         facts["words that scored"] = accepted.length
         facts["real words that did not score"] = refused.join(", ") || "none"
         facts["words with a letter that the board did not take"] = ignored.join(", ") || "none"
+        if (player.input === "keyboard") facts["words with a letter that its arrow keys did not reach"] = notReached.join(", ") || "none"
         await results.waitFor({ timeout: Math.max(deadline - Date.now(), 15_000) })
         await page.waitForTimeout(1000)
         recorder.saw("the results opened")
@@ -261,8 +271,8 @@ for (const player of players) {
           await page.waitForTimeout(1000)
           await recorder.shot("the results")
         }
-        outcome = `finished the round with ${facts["score"] ?? 0} points`
         finished = accepted.length > 0
+        outcome = finished ? `finished the round with ${facts["score"]} points` : "the round ended and no word had scored"
 
         await page.reload()
         await page.waitForTimeout(1500)
