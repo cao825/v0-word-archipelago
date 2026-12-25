@@ -5,7 +5,7 @@ import { NO_WORD_RECORD, recordLongestWord } from "../lib/services/wordRecord"
 import gameReducer from "../lib/slices/gameSlice"
 import { currentPuzzleId, type PuzzleMode } from "../lib/utils/puzzleClock"
 import { loadWordRecord, saveRoundWords } from "../lib/utils/wordRecordStorage"
-import { mount, pageText, unmountAll } from "./mount"
+import { click, findButton, mount, pageText, unmountAll } from "./mount"
 
 const RECORD_KEY = "wordArchipelago_wordRecord"
 
@@ -27,7 +27,7 @@ const showResults = (foundWords: string[], puzzleMode: PuzzleMode = "random", sc
         onChooseAnother={() => {}}
         onShowPastDays={() => {}}
         onShare={() => {}}
-        puzzleDate={puzzleMode === "daily" ? currentPuzzleId("daily") : "2026-01-01"}
+        puzzleDate={puzzleMode === "daily" || puzzleMode === "hourly" ? currentPuzzleId(puzzleMode) : "2026-01-01"}
         puzzleMode={puzzleMode}
       />
     </Provider>,
@@ -42,6 +42,21 @@ it("WORDISLES-T31 a round with a longer word than any before says it is a new lo
 
   expect(pageText()).toContain("New longest word!")
   expect(pageText()).toContain("ISLANDS beats your CAT")
+  expect(loadWordRecord()).toEqual({ longestWord: "islands" })
+})
+
+it("WORDISLES-T31 a new longest word is still called new after the score prompt is skipped", async () => {
+  saveRecord("cat")
+
+  await showResults(["islands", "cat"], "hourly")
+  // The score prompt takes the place of the results, and Skip brings the results back.
+  await vi.waitFor(() => expect(findButton("Submit Score")).toBeDefined(), { timeout: 5_000 })
+  await click("Skip")
+
+  await vi.waitFor(() => expect(pageText()).toContain("Game Over"))
+  expect(pageText()).toContain("New longest word!")
+  expect(pageText()).toContain("ISLANDS beats your CAT")
+  expect(pageText()).not.toContain("Your longest word so far")
   expect(loadWordRecord()).toEqual({ longestWord: "islands" })
 })
 
