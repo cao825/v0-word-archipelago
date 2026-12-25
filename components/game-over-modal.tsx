@@ -9,6 +9,7 @@ import ShareResults from "./share-results"
 import DailyResult from "./daily-result"
 import MissedWords from "./missed-words"
 import WordRecord from "./word-record"
+import ScoreRecord from "./score-record"
 import { useSelector, useDispatch } from "react-redux"
 import type { RootState } from "@/lib/store"
 import { resetGameAfterReview } from "@/lib/slices/gameSlice"
@@ -252,6 +253,7 @@ export default function GameOverModal({
               </motion.div>
 
               {puzzleMode === "daily" && score > 0 && <DailyResult puzzleId={puzzleDate} score={score} />}
+              {puzzleMode !== "daily" && score > 0 && <ScoreRecord mode={puzzleMode} score={score} roundKey={foundWords} />}
 
               {/* Game highlights section */}
               {foundWords.length > 0 && (
