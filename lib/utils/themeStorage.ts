@@ -5,6 +5,7 @@ import {
   isUnlocked,
   tellNews,
   THEMES,
+  toldByFirstVersion,
   unlockedNews,
   type GameTheme,
   type ThemeInfo,
@@ -37,8 +38,7 @@ export function loadThemeProgress(): ThemeProgress {
       Array.isArray(saved.counted) &&
       saved.counted.every((id: unknown) => typeof id === "string")
     ) {
-      // The first version kept no list. Its players hear about their themes once more.
-      const told: unknown[] = Array.isArray(saved.told) ? saved.told : []
+      const told: unknown[] = Array.isArray(saved.told) ? saved.told : toldByFirstVersion(saved.toldRounds)
       return {
         rounds: saved.rounds,
         told: THEMES.map(({ id }) => id).filter((id) => told.includes(id)),

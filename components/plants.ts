@@ -47,12 +47,18 @@ const FRONDS: readonly Spot[] = [
   [0.1, -0.45],
 ]
 const FROND_BEND = 0.36
+const FROND_UNDERSIDE = 0.02
+/** How thick the stems are. */
+const STEM = { palm: 0.17, tree: 0.16, pole: 0.1, stalk: 0.14 }
+/** Where the stem of a round tree ends in its crown. */
+const CROWN_START = 0.7
+const CROWN_BALL = 0.36
 
 export const palm =
   (frond: string): Plant =>
   (ctx, foot, height, lean) => {
     const top = { x: foot.x + lean, y: foot.y - height }
-    stem(ctx, foot, top, height * 0.17)
+    stem(ctx, foot, top, height * STEM.palm)
     ctx.fillStyle = frond
     for (const [right, up] of FRONDS) {
       const tip = { x: top.x + right * height, y: top.y - up * height }
@@ -60,7 +66,7 @@ export const palm =
       ctx.beginPath()
       ctx.moveTo(top.x, top.y)
       ctx.quadraticCurveTo(middle, tip.y - height * FROND_BEND, tip.x, tip.y)
-      ctx.quadraticCurveTo(middle, tip.y, top.x, top.y)
+      ctx.quadraticCurveTo(middle, tip.y - height * FROND_UNDERSIDE, top.x, top.y)
       ctx.fill()
     }
   }
@@ -69,11 +75,11 @@ export const palm =
 const roundTree =
   (dark: string, middle: string, light: string): Plant =>
   (ctx, foot, height, lean) => {
-    stem(ctx, foot, { x: foot.x + lean / 2, y: foot.y - height * 0.7 }, height * 0.16)
+    stem(ctx, foot, { x: foot.x + lean / 2, y: foot.y - height * CROWN_START }, height * STEM.tree)
     const base = { x: foot.x + lean / 2, y: foot.y }
-    ball(ctx, dark, base, height, [0.26, 0.82], 0.36)
-    ball(ctx, middle, base, height, [-0.26, 0.84], 0.36)
-    ball(ctx, light, base, height, [0, 1.1], 0.36)
+    ball(ctx, dark, base, height, [0.26, 0.82], CROWN_BALL)
+    ball(ctx, middle, base, height, [-0.26, 0.84], CROWN_BALL)
+    ball(ctx, light, base, height, [0, 1.1], CROWN_BALL)
   }
 
 export const blossom = roundTree("#d9588a", "#f08fb4", "#ffd0e0")
@@ -93,7 +99,7 @@ const FIR: readonly (readonly Spot[])[] = [
 ]
 
 const fir = (ctx: CanvasRenderingContext2D, foot: Point, height: number, color: string): void => {
-  stem(ctx, foot, { x: foot.x, y: foot.y - height * 0.2 }, height * 0.16)
+  stem(ctx, foot, { x: foot.x, y: foot.y - height * 0.2 }, height * STEM.tree)
   for (const part of FIR) shape(ctx, color, foot, height, part)
 }
 
@@ -123,7 +129,7 @@ export const christmasTree: Plant = (ctx, foot, height) => {
 /** A striped sunshade on a pole. */
 export const sunshade: Plant = (ctx, foot, height, lean) => {
   const base = { x: foot.x + lean, y: foot.y }
-  stem(ctx, foot, { x: base.x, y: foot.y - height }, height * 0.1, "#fff7e6")
+  stem(ctx, foot, { x: base.x, y: foot.y - height }, height * STEM.pole, "#fff7e6")
   const edge = [-0.62, -0.21, 0.21, 0.62]
   for (let index = 0; index < 3; index++) {
     shape(ctx, index === 1 ? "#ffffff" : "#e8443f", base, height, [
@@ -137,7 +143,7 @@ export const sunshade: Plant = (ctx, foot, height, lean) => {
 }
 
 export const pumpkin: Plant = (ctx, foot, height) => {
-  stem(ctx, { x: foot.x, y: foot.y - height * 0.6 }, { x: foot.x + height * 0.1, y: foot.y - height * 0.92 }, height * 0.14, "#5e8a3a")
+  stem(ctx, { x: foot.x, y: foot.y - height * 0.6 }, { x: foot.x + height * 0.1, y: foot.y - height * 0.92 }, height * STEM.stalk, "#5e8a3a")
   ball(ctx, "#c9560f", foot, height, [-0.24, 0.36], 0.34)
   ball(ctx, "#c9560f", foot, height, [0.24, 0.36], 0.34)
   ball(ctx, "#f28a22", foot, height, [0, 0.36], 0.36)

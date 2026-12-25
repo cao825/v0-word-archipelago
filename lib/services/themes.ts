@@ -44,6 +44,9 @@ export const THEMES: readonly ThemeInfo[] = [
   { id: "spooky", name: "Spooky", rounds: 30 },
 ]
 
+/** The first version saved a number of rounds instead of names, and had one theme to unlock. */
+export const toldByFirstVersion = (toldRounds: number): GameTheme[] => (toldRounds >= 3 ? ["landmarks"] : [])
+
 export const DEFAULT_THEME: GameTheme = THEMES[0].id
 
 /** What the player did towards themes, as saved on the device. */

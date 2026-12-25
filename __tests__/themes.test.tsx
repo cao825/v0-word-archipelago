@@ -170,16 +170,20 @@ it("news that waits behind the leaderboard question is told when the results are
 })
 
 it("a theme added later is news for a player who has enough rounds already", async () => {
-  // Saved by the first version, which had no list of themes and only Landmarks to unlock
+  // Saved by the first version, which had no list of themes and has told about Landmarks, the only one then
   window.localStorage.setItem("wordArchipelago_themeProgress", '{"rounds":11,"toldRounds":11,"counted":["random-1"]}')
   await showResults("random-2")
   expect(pageText()).toContain("New theme unlocked: Festive")
-  expect(pageText()).toContain("Also unlocked: Landmarks, Neon.")
+  expect(pageText()).toContain("Also unlocked: Neon.")
   expect(loadThemeProgress()).toMatchObject({ rounds: 12, told: ["landmarks", "neon", "festive"] })
   unmountAll()
 
   await showResults("random-3")
   expect(pageText()).not.toContain("unlocked:")
+
+  // The player closed the first version before its news was on screen
+  window.localStorage.setItem("wordArchipelago_themeProgress", '{"rounds":3,"toldRounds":0,"counted":["random-1"]}')
+  expect(unlockedNews(loadThemeProgress()).map(({ id }) => id)).toEqual(["landmarks"])
 })
 
 it("the picker shows locked themes with what they take, and only unlocked ones can be chosen", async () => {

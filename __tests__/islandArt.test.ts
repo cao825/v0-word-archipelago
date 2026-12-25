@@ -17,7 +17,15 @@ function paint(islands: Island[], selectedIslands: string[], refusedIsland: stri
   // The second canvas is the layer
   const land = getContext.mock.results.at(-1)!.value
   const lines: string[] = []
-  land.stroke.mockImplementation(() => lines.push(land.strokeStyle))
+  // Lines that go all the way round something
+  const outlines: string[] = []
+  let isClosed = false
+  land.beginPath.mockImplementation(() => (isClosed = false))
+  land.closePath.mockImplementation(() => (isClosed = true))
+  land.stroke.mockImplementation(() => {
+    lines.push(land.strokeStyle)
+    if (isClosed) outlines.push(land.strokeStyle)
+  })
   painter.resize(600, 1)
   painter.show({
     islands,
@@ -26,7 +34,7 @@ function paint(islands: Island[], selectedIslands: string[], refusedIsland: stri
     refusedIsland,
     theme,
   })
-  return { land, lines }
+  return { land, lines, outlines }
 }
 
 it("every island of a board has a coast of its own", () => {
@@ -49,6 +57,7 @@ it.each(Object.entries(BOARD_THEMES))("no island has a halo, and only a picked, 
   const atRest = paint(islands, [], null, theme)
   expect(atRest.land.createRadialGradient).not.toHaveBeenCalled()
   expect(atRest.land.shadowBlur ?? 0).toBe(0)
+  expect(atRest.outlines).toEqual([])
   expect(linesIn(atRest.lines, "#fcd34d")).toBe(0)
   expect(linesIn(atRest.lines, "rgba(255, 255, 255, 0.95)")).toBe(0)
   expect(linesIn(atRest.lines, "#ef4444")).toBe(0)
