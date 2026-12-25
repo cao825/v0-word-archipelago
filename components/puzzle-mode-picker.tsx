@@ -56,10 +56,22 @@ const readStatus = (): PuzzleStatus => ({ daily: readState("daily"), hourly: rea
 const playNext = ({ daily, hourly }: PuzzleStatus): string =>
   daily.kind !== "done" ? "Daily" : hourly.kind !== "done" ? "Hourly" : "a past day or Random"
 
+/**
+ * The status is one line, so its type shrinks from text-xs only as far as the whole line needs to fit
+ * the viewport (a 390px phone, whatever its fallback font): each character is counted at 0.5em, wider
+ * than Arial's measured average, and each done state adds a one-em Check icon with its margin.
+ */
+function fitFontSize({ daily, hourly }: PuzzleStatus): string {
+  const length = `Daily: ${daily.text} · Hourly: ${hourly.text} · Play next: ${playNext({ daily, hourly })}`.length
+  const icons = [daily, hourly].filter((state) => state.kind === "done").length
+  const widthEm = length * 0.5 + icons * 1.2
+  return `min(0.75rem, calc((100vw - 1.5rem) / ${widthEm}))`
+}
+
 function StateText({ state }: { state: PuzzleState }) {
   return (
     <span className={state.kind === "done" ? "text-sky-300" : "text-emerald-300"}>
-      {state.kind === "done" && <Check size={12} aria-hidden="true" className="mr-0.5 inline align-[-1px]" />}
+      {state.kind === "done" && <Check size="1em" aria-hidden="true" className="mr-0.5 inline align-[-1px]" />}
       {state.text}
     </span>
   )
@@ -123,7 +135,11 @@ export default function PuzzleModePicker({ mode, onChange, onShowPastDays, onDea
         </button>
       </div>
       {status && (
-        <p data-testid="puzzle-status" className="whitespace-nowrap text-center text-xs text-sky-100">
+        <p
+          data-testid="puzzle-status"
+          className="whitespace-nowrap text-center text-xs text-sky-100"
+          style={{ fontSize: fitFontSize(status) }}
+        >
           Daily: <StateText state={status.daily} /> · Hourly: <StateText state={status.hourly} /> · Play next:{" "}
           {playNext(status)}
         </p>
