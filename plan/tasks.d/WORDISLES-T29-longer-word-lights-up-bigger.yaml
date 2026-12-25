@@ -7,10 +7,12 @@
   origin: architect
   verify: auto
   priority: 2
-  risk: low
+  risk: high  # Rule 19 span: widened to board-painter, island-map by a scope amendment for #249
+  band_meaning: span
   files:
     - components/board-painter.ts
     - __tests__/scoredBurst.test.ts
+    - "components/island-map.tsx"
   design: |
     components/board-painter.ts draws the light of a scored word in flash(path, true): a GOOD_COLOR trail along the
     path (lineWidth 9, TRAIL_MS 650) and one ring per island (size * 1.2, growing by RIPPLE_GROWTH 0.8 over RIPPLE_MS

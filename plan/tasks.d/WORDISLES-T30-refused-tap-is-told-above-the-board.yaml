@@ -1,0 +1,99 @@
+- id: WORDISLES-T30
+  title: "round: a tap on an island that is not joined says why in the line above the board, not in a label over the letters"
+  repo: v0-word-archipelago
+  type: implement
+  status: queued
+  attempts: 0
+  origin: architect
+  verify: auto
+  priority: 1
+  risk: high # Rule 19 span: one change across the files that must agree (the refused-tap message moves from the board into the word line)
+  band_meaning: span
+  files:
+    - components/game-board.tsx
+    - components/live-word-display.tsx
+    - components/island-feedback.tsx
+    - __tests__/swipe.test.tsx
+    - __tests__/refusedTap.test.tsx
+  design: |
+    When a player taps an island that is not joined to the last picked one, selectIsland (lib/slices/gameSlice.ts)
+    sets message "Islands must be connected!" and invalidIslandSelection; the board rings that island for
+    REFUSED_MARK_MS (components/island-map.tsx) and calls onRefusedTap with the tap's point on the board.
+    game-board.tsx's handleRefusedTap then sets invalidIslandClick for 1000 ms, and <IslandFeedback> (components/
+    island-feedback.tsx) draws a red "No moves here" label, absolute and z-10, 30 px above the tap point, inside the
+    box that holds the board's canvas. So the label sits over the island above the tapped one and hides its letter,
+    and its words do not say what was wrong. The line above the board (LiveWordDisplay) shows a reason only for a
+    refused word (invalidSubmission or duplicateSubmission), never for a refused tap. Only the screen reader's live
+    region in game-board.tsx says "Islands must be connected!".
+    1. components/live-word-display.tsx gains an optional prop refusedTap?: boolean (default false). The refusal it
+       shows becomes (invalidSubmission || duplicateSubmission || refusedTap) && message, in the same amber pill beside
+       the word being spelled, still aria-hidden because the board's live region already says it. Nothing else in the
+       component changes: the colours of the letters, the news of a scored word (WORDISLES-T28) and the hint stay.
+    2. components/game-board.tsx: handleRefusedTap no longer takes or keeps a position. It turns on a refusedTap state
+       that turns off after 1500 ms (the time a refused word's reason stays) or as soon as the picked islands change,
+       whichever comes first, and passes refusedTap={refusedTap} to <LiveWordDisplay>. The <IslandFeedback> element,
+       its import and the invalidClickPosition state go. The onRefusedTap prop of IslandMap keeps its type.
+    3. components/island-feedback.tsx is deleted; nothing else imports it.
+    4. __tests__/swipe.test.tsx, "a tap on an island that is not linked is refused": its second expectation reads the
+       new place of the reason (the element with data-testid "word-line" contains "Islands must be connected!")
+       instead of "No moves here". Its first expectation (selectedIslands ["c"] and the message) stays as it is.
+    5. __tests__/refusedTap.test.tsx (Vitest) mounts <Provider store={store}><GameBoard /></Provider> and taps with
+       press and release as __tests__/swipe.test.tsx does (its startRound and at helpers may be copied). Titles:
+       - "WORDISLES-T30 a tap on an island that is not joined says why in the line above the board": after tapping
+         c then s, the word line contains "Islands must be connected!".
+       - "WORDISLES-T30 no message about a refused tap is placed over the board": after the same taps, the element
+         that holds the canvas (canvas.parentElement) has no text "Islands must be connected!" and no text
+         "No moves here".
+       - "WORDISLES-T30 the next pick ends the refused-tap message": after the same taps and then a tap on a (joined
+         to c), the word line no longer contains "Islands must be connected!".
+    Do not change lib/slices/gameSlice.ts, its message text, components/island-map.tsx, components/board-painter.ts
+    (open PR #249, WORDISLES-T29), the refused island's ring, the scoring, the sounds or the screen reader's live region.
+    INVARIANT refusal-reason-shown: a refused word still shows why in the line above the board.
+    INVARIANT tap-still-refused: a tap on an island that is not joined still leaves the word as it was.
+  acceptance:
+    - claim: "A tap on an island that is not joined says why in the line above the board."
+      proof: "unit test: WORDISLES-T30 a tap on an island that is not joined says why in the line above the board"
+    - claim: "No label about a refused tap is placed over the board's letters."
+      proof: "unit test: WORDISLES-T30 no message about a refused tap is placed over the board"
+    - claim: "The next pick takes the reason away."
+      proof: "unit test: WORDISLES-T30 the next pick ends the refused-tap message"
+    - claim: "The board hands the refused tap to the word line."
+      proof: "grep: refusedTap={refusedTap} in components/game-board.tsx"
+    - claim: "The label that sat over the board is gone."
+      proof: "file state: absent in components/island-feedback.tsx"
+    - claim: "invariant:refusal-reason-shown a refused word still shows why in the line above the board."
+      kind: guard
+      proof: "unit test: a refused word shows why on the screen"
+    - claim: "invariant:tap-still-refused a tap on an island that is not joined still leaves the word as it was."
+      kind: guard
+      proof: "unit test: a tap on an island that is not linked is refused"
+  rationale: |
+    Roadmap goal 6, "Every moment feels like something" (decided): "No message covers a letter, the clock or a goal.
+    Players who asked for less motion or no sound still see everything that happened." Goals 1 to 5 are reached.
+    WORDISLES-T26 (sound), T27 (clock colours) and T28 (scored-word news in the word line) are merged, and T29 (a
+    longer word lights up bigger) is open as PR #249. The refused-tap label is the one message still drawn over the
+    board, so goal 6 still has this work left and is the earliest goal that does.
+    Source: https://github.com/craigoley/v0-word-archipelago/blob/HEAD/plan/roadmap.md
+    What the user notices: a tap on an island that is not joined by a dotted line no longer puts a red "No moves here"
+    label over the letters above it. The line above the board says "Islands must be connected!" beside the letters
+    already picked, in the same place as a refused word's reason, until the next pick. The tapped island still gets its
+    red ring.
+    Settled by lookup: is this already filed or decided? -> no; WORDISLES-T28 moved the scored-word messages
+      (points-animation, notice-stack, word-found-toast and others) into the word line but left
+      components/island-feedback.tsx alone, and no shard in plan/tasks.d/ (WORDISLES-T1 to T29) names IslandFeedback or
+      "No moves here". plan/tasks.yaml holds no WORDISLES task, and this checkout has no DECISIONS.md or LEARNINGS.md
+      entry on it.
+    Settled by lookup: does the label cover a letter? -> yes; IslandFeedback is "absolute pointer-events-none z-10" at
+      top: position.y - 30, inside the relative box that holds the canvas (components/game-board.tsx), so it lands on
+      the board just above the tapped island.
+    Settled by lookup: what does a sighted player see today for a refused tap? -> the red ring (components/
+      board-painter.ts, refusedIsland) and the label; LiveWordDisplay shows a reason only when invalidSubmission or
+      duplicateSubmission is set (components/live-word-display.tsx).
+    Settled by lookup: which words should the line use? -> the slice's own message, "Islands must be connected!",
+      which the screen reader's live region already says, so eye and ear get the same reason.
+    Settled by lookup: is a guard for the refused word's reason and for the refused tap already in main? -> yes;
+      "a refused word shows why on the screen" (__tests__/refusedWordReason.test.tsx) and "a tap on an island that is
+      not linked is refused" (__tests__/swipe.test.tsx).
+    Settled by lookup: is this out of scope under "Not now"? -> no; it changes neither scoring nor saved progress.
+    Edits different files from open PR #249 (components/board-painter.ts) and from WORDISLES-T31, so they can be built
+    at the same time.
