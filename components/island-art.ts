@@ -11,7 +11,7 @@ type Draw = (ctx: CanvasRenderingContext2D) => void
 
 export interface IslandKind {
   name: string
-  /** The coast's distance from the middle as a share of the island's size, clockwise from the right. */
+  /** The coast's distance from the middle as a share of the island's size, clockwise from the right. An even number, so that it can be turned round. */
   coast: readonly number[]
   /** Straight cliffs instead of soft bends. */
   isRocky?: boolean
@@ -432,15 +432,15 @@ export function drawIsland(ctx: CanvasRenderingContext2D, island: Island, kind: 
   land(kind.ground, 0.86, 0)
 
   ctx.save()
-  if (kind.field) ctx.clip()
   ctx.translate(position.x, position.y)
   ctx.scale((size / UNIT) * (isTurned(island) ? -1 : 1), size / UNIT)
-  kind.field?.(ctx)
-  ctx.restore()
-
-  ctx.save()
-  ctx.translate(position.x, position.y)
-  ctx.scale((size / UNIT) * (isTurned(island) ? -1 : 1), size / UNIT)
+  if (kind.field) {
+    ctx.save()
+    // The path is still the edge of the ground, which was drawn last
+    ctx.clip()
+    kind.field(ctx)
+    ctx.restore()
+  }
   kind.landmark(ctx)
   ctx.restore()
 }

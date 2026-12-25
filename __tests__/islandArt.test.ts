@@ -43,6 +43,8 @@ it("every kind has its own coast, ground and landmark", () => {
     expect(new Set(ISLAND_KINDS.map((kind) => kind[part])).size).toBe(ISLAND_KINDS.length)
   }
   expect(new Set(ISLAND_KINDS.map(({ coast }) => coast.join())).size).toBe(ISLAND_KINDS.length)
+  // Half of the islands are turned round, which needs a spot right opposite each other one
+  expect(ISLAND_KINDS.filter(({ coast }) => coast.length % 2 !== 0)).toEqual([])
 })
 
 it("an island keeps its kind when its letter appears", () => {

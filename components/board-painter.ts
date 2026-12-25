@@ -23,6 +23,15 @@ const REFUSED_MARK_COLOR = "#ef4444"
 const SHALLOWS_REACH = 1.24
 /** The letter stands on the front of its island, so that the landmark behind it stays in view. */
 const LETTER_DROP = 0.24
+/** These are shares of the island's size too. */
+const MARK_DROP = 0.07
+const LETTER_SCALE = 0.92
+const LETTER_EDGE = 0.2
+const PICKED_DISC = 0.54
+const BADGE_OFFSET = { x: 0.78, y: 0.42 }
+/** Badges are the same on every island, in board units. */
+const BADGE_RADIUS = 14
+const BADGE_FONT_SIZE = 16
 const NEXT_LINK_COLOR = "rgba(255, 255, 255, 0.85)"
 const LINK_COLOR = "rgba(255, 255, 255, 0.45)"
 const PATH_COLOR = "#fcd34d"
@@ -42,6 +51,8 @@ const PATH_WIDTH = 7
 const RIPPLE_STAGGER_MS = 50
 const RIPPLE_GROWTH = 0.8
 const RIPPLE_MS = 450
+/** How much a ring thins out while it grows. */
+const RIPPLE_WIDTH = 3
 const TRAIL_MS = 650
 const TRAIL_WIDTH = 9
 /** How strong a ring or a trail is when it starts. The board must stay readable under it. */
@@ -241,7 +252,7 @@ export class BoardPainter {
       if (age < 0) continue
       ctx.globalAlpha = MARK_STRENGTH * (1 - age)
       ctx.strokeStyle = color
-      ctx.lineWidth = 3 * (1 - age) + 1
+      ctx.lineWidth = RIPPLE_WIDTH * (1 - age) + 1
       ctx.beginPath()
       ctx.arc(x, y, size * (1 + age * growth), 0, Math.PI * 2)
       ctx.stroke()
@@ -384,7 +395,7 @@ function drawMark(ctx: CanvasRenderingContext2D, island: Island, kind: IslandKin
   if (!color) return
   ctx.beginPath()
   // A little lower than the coast, to go round the cliff as well
-  traceCoast(ctx, island, kind, MARK_REACH, island.size * 0.07)
+  traceCoast(ctx, island, kind, MARK_REACH, island.size * MARK_DROP)
   ctx.strokeStyle = color
   ctx.lineWidth = MARK_WIDTH
   ctx.lineJoin = "round"
@@ -399,19 +410,19 @@ function drawLetter(ctx: CanvasRenderingContext2D, island: Island, font: string,
 
   if (isPicked) {
     ctx.beginPath()
-    ctx.arc(x, y, size * 0.54, 0, Math.PI * 2)
+    ctx.arc(x, y, size * PICKED_DISC, 0, Math.PI * 2)
     ctx.fillStyle = PATH_COLOR
     ctx.fill()
   }
 
   ctx.textAlign = "center"
   ctx.textBaseline = "middle"
-  ctx.font = `800 ${Math.round(size * 0.92)}px ${font}`
+  ctx.font = `800 ${Math.round(size * LETTER_SCALE)}px ${font}`
   // Capitals sit above the middle of their line
   const textY = y + size * 0.05
   if (!isPicked) {
     ctx.strokeStyle = LETTER_EDGE_COLOR
-    ctx.lineWidth = size * 0.2
+    ctx.lineWidth = size * LETTER_EDGE
     ctx.lineJoin = "round"
     ctx.strokeText(island.letter, x, textY)
   }
@@ -419,15 +430,15 @@ function drawLetter(ctx: CanvasRenderingContext2D, island: Island, font: string,
   ctx.fillText(island.letter, x, textY)
 
   if (multiplier > 1) {
-    const badge = { x: x + size * 0.78, y: y + size * 0.42 }
+    const badge = { x: x + size * BADGE_OFFSET.x, y: y + size * BADGE_OFFSET.y }
     ctx.beginPath()
-    ctx.arc(badge.x, badge.y, 14, 0, Math.PI * 2)
+    ctx.arc(badge.x, badge.y, BADGE_RADIUS, 0, Math.PI * 2)
     ctx.fillStyle = multiplier === 3 ? "#b91c1c" : "#c2410c"
     ctx.fill()
     ctx.strokeStyle = "#ffffff"
     ctx.lineWidth = 2
     ctx.stroke()
-    ctx.font = `800 16px ${font}`
+    ctx.font = `800 ${BADGE_FONT_SIZE}px ${font}`
     ctx.fillStyle = "#ffffff"
     ctx.fillText(`${multiplier}×`, badge.x, badge.y + 1)
   }
