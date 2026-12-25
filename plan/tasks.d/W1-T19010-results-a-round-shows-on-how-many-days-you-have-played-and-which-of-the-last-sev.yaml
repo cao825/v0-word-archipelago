@@ -1,0 +1,144 @@
+- id: W1-T19010
+  title: "results: a round shows on how many days you have played, and which of the last seven (held rebuild)"
+  repo: v0-word-archipelago
+  type: implement
+  status: queued
+  attempts: 0
+  origin: architect
+  verify: auto
+  priority: 1
+  risk: high
+  band_meaning: span
+  files:
+    - lib/services/daysPlayed.ts
+    - lib/utils/daysPlayedStorage.ts
+    - components/days-played.tsx
+    - components/game-over-modal.tsx
+    - __tests__/daysPlayed.test.tsx
+    - __tests__/scoreRecord.test.tsx
+    - __tests__/wordRecord.test.tsx
+    - components/game-board.tsx
+  design: |
+    The results (components/game-over-modal.tsx) compare a round with the player's earlier rounds in three ways today:
+    DailyResult (daily rounds only: "N-day streak", "Longest N · Best score N"), ScoreRecord (WORDISLES-T33, best score
+    of the other kinds) and WordRecord (WORDISLES-T31, longest word). Nothing keeps the days the player played. The
+    streak (lib/services/dailyStats.ts: lastPlayed, streak, longestStreak, bestScore) counts only daily puzzles played
+    on their own day without a gap, and the saved games ("wordArchipelago_dailyRound", lib/utils/roundStorage.ts) drop
+    days older than PAST_DAYS_SHOWN and every random board. A player who plays the hourly puzzle and random boards most
+    days sees no sign of it. This task adds the days played beside the other records, in the same shape.
+    A day is the UTC day of currentPuzzleId("daily") (lib/utils/puzzleClock.ts), so it matches the daily puzzle's day.
+    1. lib/services/daysPlayed.ts (pure, as lib/services/wordRecord.ts is):
+       - export const isDayId = (value: unknown): value is string — a string matching /^\d{4}-\d{2}-\d{2}$/.
+       - export function addDay(days: string[], day: string): string[] — days plus day, without repeats, sorted
+         ascending. Adding a day already there returns an equal list.
+       - export function lastSevenDays(days: string[], today: string): boolean[] — seven entries, oldest first and
+         today last, each true when that UTC day is in days.
+       - export function earlierDays(rounds: SavedRound[], stats: DailyStats, now: number = Date.now()): string[] —
+         the days known from before this record, sorted and without repeats: every round with isOver(round, now) and
+         score > 0 whose mode is "daily" (its puzzleId) or "hourly" (the first 10 characters of its puzzleId); and,
+         when stats.lastPlayed is not "", stats.lastPlayed and the stats.streak - 1 days before it. A "past" round is
+         left out: its puzzleId is the day of the puzzle, not the day it was played.
+    2. lib/utils/daysPlayedStorage.ts (as lib/utils/scoreRecordStorage.ts is): a NEW localStorage key
+       "wordArchipelago_daysPlayed" holding a JSON array of day ids.
+       - loadDaysPlayed(): [] on the server. When the key is missing, or its value does not parse or is not an array,
+         it returns earlierDays(Object.values(loadRounds()), loadDailyStats()). An array keeps only its isDayId
+         entries, without repeats, sorted.
+       - saveDayPlayed(day = currentPuzzleId("daily")): string[] — loads, calls addDay, writes, and returns the list;
+         a failed write is logged with console.error and the list still returned.
+    3. components/days-played.tsx: "use client"; props { roundKey: string[] } (the round's foundWords array). In an
+       effect (as components/score-record.tsx does) it calls saveDayPlayed() and keeps the list; saving again is
+       harmless because a day is never counted twice. Before the save it renders nothing; after it, ONE line that fits
+       a 390-pixel-wide phone: a <p className="mb-5 … text-xs …"> holding the text "Played on 1 day" or
+       "Played on {n} days", then a row of seven small squares, oldest first and today last, filled emerald for a day
+       played and outlined slate for one not played. The row has role="img" and aria-label
+       "Played {k} of the last 7 days", so a screen reader hears it. No animation, so it reads the same with less
+       motion or no sound.
+    4. components/game-over-modal.tsx renders `{score > 0 && <DaysPlayed roundKey={foundWords} />}` right after the
+       ThemeProgress line, for every mode: daily, hourly, past day and random. Nothing else in the modal changes.
+    5. __tests__/scoreRecord.test.tsx (line ~101) and __tests__/wordRecord.test.tsx (line ~110) list exactly which keys
+       a daily round's results write; add "wordArchipelago_daysPlayed" to each sorted list and change nothing else in
+       those files.
+    6. __tests__/daysPlayed.test.tsx (Vitest; window.localStorage.clear() before each; fake only Date, at
+       2026-12-25T12:00:00Z, as __tests__/puzzleStatus.test.tsx does; mount
+       <Provider store={configureStore({ reducer: { game: gameReducer } })}><GameOverModal … /></Provider> with the
+       helpers of __tests__/mount.ts, as __tests__/scoreRecord.test.tsx does; an hourly round first shows the score
+       prompt, so press "Skip"). Titles:
+       - "WORDISLES-T34 a round on a new day adds the day and marks it on the week row": with ["2026-12-20",
+         "2026-12-23"] saved, results of a random round of score 300 show "Played on 3 days", the row's aria-label is
+         "Played 3 of the last 7 days" (the seven are 2026-12-19 to 2026-12-25), lastSevenDays of the list after the save and
+         "2026-12-25" is [false, true, false, false, true, false, true], and loadDaysPlayed() equals ["2026-12-20",
+         "2026-12-23", "2026-12-25"].
+       - "WORDISLES-T34 a second round on the same day does not count the day twice": with ["2026-12-25"] saved,
+         results of an hourly round of score 200, after Skip, show "Played on 1 day" and loadDaysPlayed() is still
+         ["2026-12-25"].
+       - "WORDISLES-T34 without a record the days come from the saved daily and hourly rounds and the streak": no
+         days key; saved rounds (with saveRound) of a finished daily "2026-12-22" of score 100, a finished hourly
+         "2026-12-24-09" of score 50 and a finished past "2026-12-01" of score 80; daily stats lastPlayed "2026-12-22",
+         streak 2. After a random round of score 300 the list is ["2026-12-21", "2026-12-22", "2026-12-24",
+         "2026-12-25"]. A stored "{oops" loads as earlierDays of what is saved, and ["2026-12-24", 7, "x",
+         "2026-12-24"] loads as ["2026-12-24"].
+       - "WORDISLES-T34 the saved games and the other records keep their entries and format": as the last test of
+         __tests__/scoreRecord.test.tsx, after a daily round of score 500 the value of "wordArchipelago_dailyRound" is
+         unchanged, "wordArchipelago_daily" keeps its four keys, a saved "wordArchipelago_scoreRecord" value is
+         unchanged, and the keys written are exactly "wordArchipelago_daily", "wordArchipelago_daysPlayed",
+         "wordArchipelago_themeProgress" and "wordArchipelago_wordRecord".
+    Do not change lib/utils/roundStorage.ts, lib/services/savedRound.ts, lib/services/dailyStats.ts,
+    lib/utils/dailyStatsStorage.ts, components/daily-result.tsx, components/word-record.tsx,
+    components/score-record.tsx, the theme files, the scoring, the share text or the leaderboard. Send nothing to a
+    server.
+    INVARIANT saved-progress-unchanged: the saved games, the daily stats, the word record and the score record keep their entries and their format.
+    INVARIANT best-score-line-kept: the results of an hourly round still show the player's best hourly score so far.
+  acceptance:
+    - claim: A round on a day not played before adds that day, says on how many days the player has played, and marks it on the row of the last seven days.
+      proof: "unit test: WORDISLES-T34 a round on a new day adds the day and marks it on the week row"
+    - claim: A second round on the same day does not count the day twice.
+      proof: "unit test: WORDISLES-T34 a second round on the same day does not count the day twice"
+    - claim: A player who played before this record existed starts with the days known from their saved daily and hourly rounds and their streak, and a damaged record is read safely.
+      proof: "unit test: WORDISLES-T34 without a record the days come from the saved daily and hourly rounds and the streak"
+    - claim: The results render the days-played line.
+      proof: "grep: <DaysPlayed roundKey={foundWords} /> in components/game-over-modal.tsx"
+    - claim: invariant:saved-progress-unchanged the saved games, the daily stats, the word record and the score record keep their entries and their format.
+      kind: guard
+      proof: "unit test: WORDISLES-T34 the saved games and the other records keep their entries and format"
+    - claim: invariant:best-score-line-kept the results of an hourly round still show the player's best hourly score so far.
+      kind: guard
+      proof: "unit test: WORDISLES-T33 an hourly round below the best shows the best hourly score so far"
+  rationale: |
+    REBUILD of WORDISLES-T34, filed by the sweep (W1-T12709) from https://github.com/craigoley/v0-word-archipelago/pull/265 at 8477f621d33e2de4eb94966f7fb8000edba6d570: the held follow-up of WORDISLES-T34 would declare 7 path(s) this pull request changes (__tests__/daysPlayed.test.tsx, __tests__/scoreRecord.test.tsx, __tests__/wordRecord.test.tsx, components/days-played.tsx, components/game-over-modal.tsx, lib/services/daysPlayed.ts, lib/utils/daysPlayedStorage.ts), so it could not dispatch while the pull request is open and the split would hold both; the pull request is closed and rebuilt as a held task (W1-T16226).
+    FINDINGS of the pull request:
+    - A round on a day not played before adds that day, says on how many days the player has played, and marks it on the row of the last seven days.: proof executed and PASSED on the PR head (test: WORDISLES-T34 a round on a new day adds the day and marks it on the week row) — NOTE: re-run against the PR's merge-base for staleness could not complete (base_unknown, an environment gap: the base run itself could not execute); executed_pass stands, downgrade withheld — no discrimination was measured — NOTE: reviewer judged the proof non-responsive (semantic downgrade): The named test passes, but reopening scored Dec 22 results on Dec 25 records Dec 25 without play. After a real round on Dec 26 the total is three instead of two, and the week row includes Dec 25. PRODUCER components/game-board.tsx:openPlayedPuzzle; OCCURS whenever a player opens a scored result from Past Days on a day they have yet to play
+    - A player who played before this record existed starts with the days known from their saved daily and hourly rounds and their streak, and a damaged record is read safely.: proof executed and PASSED on the PR head (test: WORDISLES-T34 without a record the days come from the saved daily and hourly rounds and the streak) — NOTE: re-run against the PR's merge-base for staleness could not complete (base_unknown, an environment gap: the base run itself could not execute); executed_pass stands, downgrade withheld — no discrimination was measured — NOTE: reviewer judged the proof non-responsive (semantic downgrade): The migration test passes when random results open first. On a first daily after a gap, starting the round prunes the prior hourly save and DailyResult resets the old streak before migration. The reproduction persisted 29 of 42 expected days. PRODUCER components/daily-result.tsx:DailyResult; OCCURS when a returning player with no days record finishes a daily after a gap
+    Roadmap goal 8, "Your own story" (decided): "A player sees how a round compares with their own earlier rounds, such
+    as a longest word, a best score or the days they played. These records are new entries beside the saved games.
+    They stay on the device, and what is saved today keeps its entries and its format." Goals 1 to 7 and 9 have their
+    work merged (T25 for goal 7, T32 for goal 9). Of goal 8's three named records, the longest word is merged
+    (WORDISLES-T31) and the best score is merged (WORDISLES-T33); the days played have no task, so goal 8 is the
+    earliest goal with work left and this task finishes it.
+    Source: https://github.com/craigoley/v0-word-archipelago/blob/HEAD/plan/roadmap.md
+    What the user notices: when any round ends, hourly, daily, past day or random, the results read "Played on 12 days"
+    beside a row of seven small squares with today's filled. A player who comes back each day for the hourly puzzle
+    sees the row fill up, which is a reason to come back tomorrow, even though the daily streak counts only dailies.
+    Settled by lookup: is this already filed or decided? -> no; no shard in plan/tasks.d/ (WORDISLES-T1 to T33) keeps
+      the days played: T31 keeps the longest word (lib/services/wordRecord.ts), T33 the best score
+      (lib/services/scoreRecord.ts), T32 reads only today's Daily and this hour's puzzle; plan/tasks.yaml holds no
+      WORDISLES task, and open PR #263 changes only themes.
+    Settled by lookup: does the device keep the days played today? -> no; DailyStats has only lastPlayed, streak,
+      longestStreak and bestScore (lib/services/dailyStats.ts), and saveRound drops days older than PAST_DAYS_SHOWN and
+      never saves a random board (lib/utils/roundStorage.ts, lib/services/savedRound.ts toSavedRound).
+    Settled by lookup: does the themes' round count already show it? -> no; wordArchipelago_themeProgress counts rounds,
+      not days, and components/theme-progress.tsx shows only the rounds left to unlock a theme.
+    Settled by lookup: may the record be a new stored entry? -> yes; the roadmap's "Not now" says "New records beside
+      the saved games, as in goal 8, are not a change to saved progress", and "Always true" keeps it on the device.
+    Settled by lookup: which day does a round count for? -> the UTC day of currentPuzzleId("daily"); puzzles follow
+      UTC, never the player's time zone (lib/utils/puzzleClock.ts), so the row agrees with the daily puzzle's day.
+    Settled by lookup: why do two existing tests change? -> __tests__/scoreRecord.test.tsx and
+      __tests__/wordRecord.test.tsx assert the exact set of keys a daily round's results write, so a new key must be
+      added to both lists; nothing else in them changes.
+    Settled by lookup: is a guard for the best-score line already in main? -> yes; "WORDISLES-T33 an hourly round below
+      the best shows the best hourly score so far" (__tests__/scoreRecord.test.tsx).
+    Settled by lookup: is this out of scope under "Not now"? -> no; no account, no server data, no scoring change.
+  depends_on: []
+  needs_input:
+    question: 'Pull request https://github.com/craigoley/v0-word-archipelago/pull/265 (task WORDISLES-T34) cannot merge without your input. "A round on a day not played before adds that day, says on how many days the player has played, and marks it on the row of the last seven days.". What it needs: fix stall on review:A round on a day not played before adds that day, says on how many days the player has played, and marks it on the row of the last seven days.: 4 rounds left it unmet with the same failure'
+    source_pr: https://github.com/craigoley/v0-word-archipelago/pull/265
+    asked_at: 2026-12-25T19:29:25.882Z
