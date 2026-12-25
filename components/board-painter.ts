@@ -256,17 +256,20 @@ export class BoardPainter {
     ctx.clearRect(0, 0, BOARD_SIZE, BOARD_SIZE)
 
     const kinds = kindsOf(scene.islands)
-    drawShallows(ctx, scene, kinds)
-    drawLinks(ctx, scene)
-    for (const island of scene.islands) drawMark(ctx, island, kinds.get(island.id)!, scene)
     // The islands in front cover the ones behind them
     const backToFront = [...scene.islands].sort((a, b) => a.position.y - b.position.y)
     for (const island of backToFront) drawIsland(ctx, island, kinds.get(island.id)!)
 
-    // The weather colours the land, but not the letters
+    // The weather colours the land and nothing else, so the land comes first
     ctx.globalCompositeOperation = "source-atop"
     ctx.fillStyle = scene.palette.light
     ctx.fillRect(0, 0, BOARD_SIZE, BOARD_SIZE)
+
+    // Each of these goes under everything that is there already
+    ctx.globalCompositeOperation = "destination-over"
+    for (const island of scene.islands) drawMark(ctx, island, kinds.get(island.id)!, scene)
+    drawLinks(ctx, scene)
+    drawShallows(ctx, scene, kinds)
     ctx.globalCompositeOperation = "source-over"
 
     for (const island of backToFront) drawLetter(ctx, island, this.font, scene.selectedIslands.includes(island.id))
@@ -317,11 +320,13 @@ function drawShallows(
   ctx.fill()
 }
 
+/** Drawn from the top down: the word so far, then the other links under it. */
 function drawLinks(ctx: CanvasRenderingContext2D, { islands, selectedIslands, nextIslands }: BoardScene): void {
   const byId = new Map(islands.map((island) => [island.id, island]))
   const drawn = new Set<string>()
   const lastPicked = selectedIslands.at(-1)
   const picked: [Island, Island][] = []
+  const others: { from: Island; to: Island; isNext: boolean }[] = []
 
   for (const island of islands) {
     for (const id of island.connections) {
@@ -338,22 +343,14 @@ function drawLinks(ctx: CanvasRenderingContext2D, { islands, selectedIslands, ne
       }
       const isNext =
         (island.id === lastPicked && nextIslands.has(id)) || (id === lastPicked && nextIslands.has(island.id))
-      ctx.beginPath()
-      ctx.moveTo(island.position.x, island.position.y)
-      ctx.lineTo(other.position.x, other.position.y)
-      ctx.setLineDash([3, 3])
-      ctx.strokeStyle = isNext ? NEXT_LINK_COLOR : LINK_COLOR
-      ctx.lineWidth = isNext ? 3 : 1.75
-      ctx.stroke()
+      others.push({ from: island, to: other, isNext })
     }
   }
-  ctx.setLineDash([])
 
-  // The word so far lies over the other links
   ctx.lineCap = "round"
   for (const [width, color] of [
-    [11, "rgba(120, 53, 15, 0.45)"],
     [PATH_WIDTH, PATH_COLOR],
+    [11, "rgba(120, 53, 15, 0.45)"],
   ] as const) {
     for (const [from, to] of picked) {
       ctx.beginPath()
@@ -364,6 +361,18 @@ function drawLinks(ctx: CanvasRenderingContext2D, { islands, selectedIslands, ne
       ctx.stroke()
     }
   }
+
+  ctx.lineCap = "butt"
+  ctx.setLineDash([3, 3])
+  for (const { from, to, isNext } of others) {
+    ctx.beginPath()
+    ctx.moveTo(from.position.x, from.position.y)
+    ctx.lineTo(to.position.x, to.position.y)
+    ctx.strokeStyle = isNext ? NEXT_LINK_COLOR : LINK_COLOR
+    ctx.lineWidth = isNext ? 3 : 1.75
+    ctx.stroke()
+  }
+  ctx.setLineDash([])
 }
 
 /** A line along the coast of an island that was refused, can come next or is part of the word. */
