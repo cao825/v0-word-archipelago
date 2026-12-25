@@ -62,10 +62,17 @@ it("WORDISLES-T7 the canvas marks the available islands and links only during pl
     rings.length = 0
     brightLinks.length = 0
   })
+  // The ring follows the coast, so the island is the one in the middle of the line
+  let line: number[][] = []
+  vi.mocked(context.beginPath).mockImplementation(() => void (line = []))
+  for (const step of ["moveTo", "lineTo"] as const) {
+    vi.mocked(context[step]).mockImplementation((x, y) => void line.push([x, y]))
+  }
+  vi.mocked(context.quadraticCurveTo).mockImplementation((x, y) => void line.push([x, y]))
+  const middle = (axis: 0 | 1) => line.reduce((sum, point) => sum + point[axis], 0) / line.length
   vi.mocked(context.stroke).mockImplementation(() => {
-    if (context.strokeStyle === "rgba(224, 242, 254, 0.8)") {
-      const [x, y] = vi.mocked(context.arc).mock.lastCall!
-      rings.push([x, y])
+    if (context.strokeStyle === "rgba(255, 255, 255, 0.95)") {
+      rings.push(...islands.map(({ position: { x, y } }) => [x, y]).filter(([x, y]) => Math.hypot(x - middle(0), y - middle(1)) < 10))
     }
     if (context.strokeStyle === "rgba(255, 255, 255, 0.85)") {
       expect(vi.mocked(context.setLineDash).mock.lastCall?.[0]).toEqual([3, 3])

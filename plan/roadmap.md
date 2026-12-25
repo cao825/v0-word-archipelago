@@ -29,8 +29,8 @@ and leave a goal alone once it is reached. If every goal here is reached, plan n
 5. **A result worth sharing.** The daily result shares as a short picture of the round that does not give the words away.
 6. **Every moment feels like something.** A scored word, a long word, a goal reached, the last seconds and the end of the
    round each have their own look and sound, and a longer word feels bigger than a short one. No message covers a letter, the
-   clock or a goal. Players who asked for less motion or no sound still see everything that happened. This starts once
-   the swipe and the redrawn board of pull request 232 are live, and builds on them; do not redo those.
+   clock or a goal. Players who asked for less motion or no sound still see everything that happened. The swipe is
+   built; do not redo it. The look of the board follows "How the board looks" below.
 7. **Rounds that differ.** The three goals of a round come in more kinds than word length and a first, last or contained
    letter, so that two rounds ask for different thinking. A goal of a new kind is worth the same points and can always be
    reached on its board.
@@ -39,6 +39,23 @@ and leave a goal alone once it is reached. If every goal here is reached, plan n
    device, and what is saved today keeps its entries and its format.
 9. **A clear first screen.** It shows at a glance which puzzles are still open, which are done and how they went, and what to
    play next, on a phone without scrolling.
+
+## How the board looks
+
+The owner turned down the redraw of pull request 232 on 2026-12-25: every island looked the same, and all of them glowed.
+The owner then asked for a basic look close to the first one, and for other looks as themes that players unlock by playing.
+A task that changes the board keeps to this, and its pictures are looked at on a phone.
+
+- **The basic look is the default.** Green islands with uneven shores, a rim of sand and small palms, on a calm sea with
+  long waves (`components/island-art.ts`). Every island of a board has a coast of its own.
+- **No glow in the basic look.** No halo, blur or soft light around an island. Shapes are flat, with clear edges.
+- **A mark means something.** Only an island that is picked, can come next or was refused has a line around it. The rings
+  of a scored word are thin and short, and the letters stay readable under them.
+- **The letter comes first.** It is the clearest thing on its island, and nothing covers it.
+- **Other looks are themes.** Islands with landmarks, neon, and seasons and holidays are themes to unlock, never the
+  default. A theme changes only the look: letters, links, goals and scores stay the same, and every theme is as easy to
+  read as the basic one. What is unlocked and which theme is chosen are saved on the device only. A Claude Code session
+  builds these themes by hand; do not plan tasks for them.
 
 ## Always true
 

@@ -59,7 +59,8 @@ so its frame times say nothing about how smooth the game is.
 ## Not applicable (fleet game-engine rules — N/A here, with reason)
 
 This is a **turn-based Redux + DOM** word game. The board is one 2D canvas:
-`components/board-painter.ts` draws it with `getContext("2d")`, and `components/island-map.tsx`
+`components/board-painter.ts` draws it with `getContext("2d")`, `components/island-art.ts` holds the
+islands (the basic look; the roadmap's "How the board looks" has the rules), and `components/island-map.tsx`
 turns swipes and taps into picked islands and runs the `requestAnimationFrame` loop that animates the water. There is still no WebGL and
 no three.js. Game rules advance only on Redux actions; the water loop is cosmetic
 and does not change game state. Work inside that loop must not allocate per frame
