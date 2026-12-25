@@ -1,0 +1,120 @@
+- id: WORDISLES-T33
+  title: "results: an hourly, past-day or random round says when it is your best score of that kind, and otherwise shows your best so far"
+  repo: v0-word-archipelago
+  type: implement
+  status: queued
+  attempts: 0
+  origin: architect
+  verify: auto
+  priority: 1
+  risk: high # Rule 19 span: one change across the files that must agree (a new record, its storage and the results that show it)
+  band_meaning: span
+  files:
+    - lib/services/scoreRecord.ts
+    - lib/utils/scoreRecordStorage.ts
+    - components/score-record.tsx
+    - components/game-over-modal.tsx
+    - __tests__/scoreRecord.test.tsx
+  design: |
+    The results (components/game-over-modal.tsx) show the round's Final Score. Only a daily round compares it with
+    earlier ones: DailyResult (components/daily-result.tsx) shows "Best score N" from "wordArchipelago_daily"
+    (lib/services/dailyStats.ts), a best over daily puzzles alone. An hourly round (the tab the start screen opens on), a
+    past day and a random board show their score with nothing to measure it against, and the device keeps no best score
+    for them. WORDISLES-T31 added the longest-word record ("wordArchipelago_wordRecord", components/word-record.tsx);
+    this task adds the best score beside it, in the same shape.
+    1. lib/services/scoreRecord.ts (pure, as lib/services/wordRecord.ts is):
+       - export type RecordedMode = "hourly" | "past" | "random" (the PuzzleMode values other than "daily", whose best
+         DailyResult already shows).
+       - export interface ScoreRecord { hourly: number; past: number; random: number } and
+         NO_SCORE_RECORD = { hourly: 0, past: 0, random: 0 }.
+       - export interface RecordedScore { record: ScoreRecord; isNew: boolean; previous: number } and
+         export function recordBestScore(record: ScoreRecord, mode: RecordedMode, score: number): RecordedScore. The record takes score only when it is strictly greater than
+         record[mode]. isNew is true only when it took it AND record[mode] was greater than 0, so a player's first round
+         of a kind is not called a record. previous is record[mode] as it was. A score of 0 or less, or not greater,
+         returns the record unchanged with isNew false. Other modes' entries never change.
+    2. lib/utils/scoreRecordStorage.ts (as lib/utils/wordRecordStorage.ts is): a NEW localStorage key
+       "wordArchipelago_scoreRecord". loadScoreRecord() returns NO_SCORE_RECORD on the server, for a missing value, or
+       for a value that does not parse; an entry that is not a finite whole number of 0 or more reads as 0, each entry
+       on its own. saveRoundScore(mode, score) loads, calls recordBestScore, writes the record, and returns the result;
+       a failed write is logged with console.error and the result still returned.
+    3. components/score-record.tsx: "use client"; props { mode: RecordedMode; score: number; roundKey: string[] }
+       (roundKey is the round's foundWords array). As word-record.tsx does, it saves once per round in an effect and
+       keeps what that save returned in a module-level WeakMap<string[], RecordedScore> keyed by roundKey, as
+       word-record.tsx's savedRounds is, so the results mounting again after the score prompt or the share view does
+       not turn "new" into "so far". It renders nothing for a
+       score of 0 or before the save, and otherwise one plain-text line, with the kind named "hourly", "past day" or
+       "random board":
+       - isNew: "New best {kind} score! {score} beats your {previous}";
+       - otherwise: "Your best {kind} score: {record[mode]}".
+       No animation is needed, so it reads the same with less motion or no sound.
+    4. components/game-over-modal.tsx renders, when puzzleMode !== "daily" and score > 0,
+       <ScoreRecord mode={puzzleMode} score={score} roundKey={foundWords} /> right after the Words Found / Objectives
+       grid, where a daily round renders DailyResult (the line above it is `{puzzleMode === "daily" && score > 0 &&
+       <DailyResult …/>}`). Nothing else in the modal changes; a daily round shows no new line.
+    5. __tests__/scoreRecord.test.tsx (Vitest; window.localStorage.clear() before each; mount
+       <Provider store={configureStore({ reducer: { game: gameReducer } })}><GameOverModal … /></Provider> with the
+       helpers of __tests__/mount.ts, as __tests__/wordRecord.test.tsx does; an hourly round first shows the score
+       prompt, so press its "Skip" button with findButton and click). Titles:
+       - "WORDISLES-T33 a random round that beats the best random score says it is a new best": with
+         { hourly: 0, past: 0, random: 300 } saved, results of a random round of score 450 show "New best random board
+         score! 450 beats your 300", and loadScoreRecord().random is then 450.
+       - "WORDISLES-T33 an hourly round below the best shows the best hourly score so far": with { hourly: 900, past: 0,
+         random: 0 } saved, results of an hourly round of score 600, after Skip, show "Your best hourly score: 900" and
+         no "New best"; the record still reads hourly 900.
+       - "WORDISLES-T33 the first round of a kind, a zero score and a damaged record are not called a record":
+         recordBestScore(NO_SCORE_RECORD, "past", 200) has isNew false and takes 200 for past only; a score of 0
+         changes nothing; a stored "{oops" loads as NO_SCORE_RECORD and { hourly: "x", past: -3, random: 50 } loads as
+         { hourly: 0, past: 0, random: 50 }; saving the same score twice leaves isNew false the second time.
+       - "WORDISLES-T33 a daily round shows no best-score line and the saved games keep their entries and format":
+         results of a daily round of score 500 show DailyResult's "Best score" and no "best hourly", "best past day" or
+         "best random board" text; the values of "wordArchipelago_dailyRound", "wordArchipelago_daily" and
+         "wordArchipelago_wordRecord" equal what they were before plus only what saveDailyResult and saveRoundWords
+         write, and "wordArchipelago_scoreRecord" is not written by a daily round.
+    Do not change lib/utils/roundStorage.ts, lib/services/savedRound.ts, lib/services/dailyStats.ts,
+    lib/utils/dailyStatsStorage.ts, components/daily-result.tsx, components/word-record.tsx, lib/services/wordRecord.ts,
+    the scoring, the share text or the leaderboard. Send nothing to a server.
+    INVARIANT saved-progress-unchanged: the saved games, the daily stats and the word record keep their entries and their format, and a daily round's results show no new line.
+    INVARIANT longest-word-line-kept: the results still show the player's longest word so far.
+  acceptance:
+    - claim: "A round that scores more than any earlier round of its kind on this device says it is a new best score, and by how much it beat the old one."
+      proof: "unit test: WORDISLES-T33 a random round that beats the best random score says it is a new best"
+    - claim: "An hourly round below the player's best shows the best hourly score so far, after the score prompt is skipped."
+      proof: "unit test: WORDISLES-T33 an hourly round below the best shows the best hourly score so far"
+    - claim: "The first round of a kind, a zero score or a damaged record is never called a new best."
+      proof: "unit test: WORDISLES-T33 the first round of a kind, a zero score and a damaged record are not called a record"
+    - claim: "The results render the best-score line."
+      proof: "grep: <ScoreRecord mode={puzzleMode} score={score} roundKey={foundWords} /> in components/game-over-modal.tsx"
+    - claim: "invariant:saved-progress-unchanged the saved games, the daily stats and the word record keep their entries and their format, and a daily round's results show no new line."
+      kind: guard
+      proof: "unit test: WORDISLES-T33 a daily round shows no best-score line and the saved games keep their entries and format"
+    - claim: "invariant:longest-word-line-kept the results still show the player's longest word so far."
+      kind: guard
+      proof: "unit test: WORDISLES-T31 a round without a longer word shows the longest word so far"
+  rationale: |
+    Roadmap goal 8, "Your own story" (decided): "A player sees how a round compares with their own earlier rounds, such
+    as a longest word, a best score or the days they played. These records are new entries beside the saved games.
+    They stay on the device, and what is saved today keeps its entries and its format." Goals 1 to 7 and 9 have their
+    work merged (T25 for goal 7, T32 for goal 9). Goal 8 got the longest word in WORDISLES-T31, but the best score it
+    names is kept only for the daily puzzle, so the hourly puzzle (the tab the start screen opens on), past days and
+    random boards still give a score with nothing to measure it against. This is the earliest goal with work left.
+    Source: https://github.com/craigoley/v0-word-archipelago/blob/HEAD/plan/roadmap.md
+    What the user notices: when an hourly round ends, the results read "New best hourly score! 4200 beats your 3900",
+    or "Your best hourly score: 4200" when the round fell short; past days and random boards say the same for their own
+    kind. A player with two minutes gets a number to beat next hour, not just today's daily.
+    Settled by lookup: is this already filed or decided? -> no; no shard in plan/tasks.d/ (WORDISLES-T1 to T32) keeps a
+      best score outside the daily: T31 keeps only the longest word (lib/services/wordRecord.ts), and plan/tasks.yaml
+      holds no WORDISLES task.
+    Settled by lookup: what best score does the device keep today? -> only DailyStats.bestScore, raised by
+      recordDailyResult for daily puzzles (lib/services/dailyStats.ts) and shown only when puzzleMode === "daily"
+      (components/game-over-modal.tsx renders DailyResult under that condition).
+    Settled by lookup: may the record be a new stored entry? -> yes; the roadmap's "Not now" says "New records beside
+      the saved games, as in goal 8, are not a change to saved progress", and "Always true" keeps it on the device.
+    Settled by lookup: why one best per kind and not one for all? -> a random board, a past day and the hourly puzzle
+      are different boards, and PuzzleMode already names them ("hourly" | "daily" | "past" | "random",
+      lib/utils/puzzleClock.ts); the daily keeps its own best in DailyStats, which this does not touch.
+    Settled by lookup: why save once per round's word list? -> the results remount after the hourly score prompt and
+      the share view; components/word-record.tsx keys its save by the foundWords array (savedRounds WeakMap) for the
+      same reason, and the hourly prompt's button is "Skip" (components/score-submission.tsx).
+    Settled by lookup: is a guard for the longest-word line already in main? -> yes; "WORDISLES-T31 a round without a
+      longer word shows the longest word so far" (__tests__/wordRecord.test.tsx).
+    Settled by lookup: is this out of scope under "Not now"? -> no; no account, no server data, no scoring change.
