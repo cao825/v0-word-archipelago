@@ -1,5 +1,6 @@
 import { configureStore } from "@reduxjs/toolkit"
-import { act, createElement } from "react"
+import { act } from "react"
+import { jsx } from "react/jsx-runtime"
 import { Provider } from "react-redux"
 import { BoardPainter, scoredBurst } from "../components/board-painter"
 import GameBoard from "../components/game-board"
@@ -64,7 +65,8 @@ async function lightOfShoreRelease(word: string): Promise<{ lit: number; found: 
   window.localStorage.clear()
   const game = { ...gameSlice.getInitialState(), islands: board, gameActive: true }
   const store = configureStore({ reducer: { game: gameReducer }, preloadedState: { game } })
-  await mount(createElement(Provider, { store, children: createElement(GameBoard) }))
+  // What <Provider store={store}><GameBoard /></Provider> compiles to in a .tsx file
+  await mount(jsx(Provider, { store, children: jsx(GameBoard, {}) }))
   const canvas = document.querySelector("canvas")!
   canvas.getBoundingClientRect = () => new DOMRect(0, 0, 600, 600)
   let clock = 1000
