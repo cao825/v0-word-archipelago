@@ -63,7 +63,8 @@ describe("a refused tap", () => {
     await tap("c")
     await tap("s")
 
-    const board = canvas.parentElement!.textContent ?? ""
+    // The box around the whole board: a label over the letters is drawn there, next to the canvas's own wrappers
+    const board = canvas.closest(".relative")!.textContent ?? ""
     expect(board).not.toContain(REASON)
     expect(board).not.toContain("No moves here")
   })
