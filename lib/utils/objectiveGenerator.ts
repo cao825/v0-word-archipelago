@@ -25,7 +25,7 @@ export type ObjectiveType = "length" | "startsWith" | "endsWith" | "contains" | 
  * The first day whose puzzles may ask for the "vowels" and "pair" goals. Goals are made again from
  * the puzzle id each time, so an earlier puzzle, which someone may have played, keeps its goals.
  */
-export const NEW_GOAL_KINDS_FROM = "2027-02-01"
+export const NEW_GOAL_KINDS_FROM = "2027-01-01"
 
 /**
  * Whether a puzzle may be dealt the newer goal kinds. Dated puzzles (YYYY-MM-DD, optionally -HH) do

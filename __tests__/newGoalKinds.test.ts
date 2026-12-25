@@ -1,5 +1,10 @@
 import { generateIslands } from "../lib/utils/islandGenerator"
-import { checkWordAgainstObjective, generateObjectives, type Objective } from "../lib/utils/objectiveGenerator"
+import {
+  checkWordAgainstObjective,
+  generateObjectives,
+  usesNewGoalKinds,
+  type Objective,
+} from "../lib/utils/objectiveGenerator"
 import { findBoardWords } from "../lib/services/boardSolver"
 import { seedRandom } from "../lib/utils/seedRandom"
 import gameReducer, { openRandomPuzzle } from "../lib/slices/gameSlice"
@@ -39,10 +44,17 @@ describe("new goal kinds", () => {
     expect(checkWordAgainstObjective("OTHER", goal("pair", "th"))).toBe(true)
   })
 
+  it("the new goal kinds start with the first puzzles of 2027", () => {
+    expect(usesNewGoalKinds("2026-12-31")).toBe(false)
+    expect(usesNewGoalKinds("2026-12-31-23")).toBe(false)
+    expect(usesNewGoalKinds("2027-01-01")).toBe(true)
+    expect(usesNewGoalKinds("2027-01-01-00")).toBe(true)
+  })
+
   it("WORDISLES-T25 every hourly puzzle from the change on has three goals that can all be completed", () => {
     const problems: string[] = []
 
-    for (const id of hoursOf(2027, 1, 28)) {
+    for (const id of hoursOf(2027, 0, 31)) {
       const { islands, objectives } = build(id, true)
       const words = findBoardWords(islands)
 
@@ -58,7 +70,7 @@ describe("new goal kinds", () => {
   }, 60_000)
 
   it("WORDISLES-T25 the new goal kinds appear on puzzles from the change on", () => {
-    const ids = hoursOf(2027, 1, 28)
+    const ids = hoursOf(2027, 0, 31)
     const counts = { vowels: 0, pair: 0 }
 
     for (const id of ids) {
@@ -72,8 +84,8 @@ describe("new goal kinds", () => {
   }, 60_000)
 
   it("WORDISLES-T25 puzzles dated before the change keep the goals they had", () => {
-    const ids = [...hoursOf(2027, 0, 31)]
-    for (let day = Date.UTC(2026, 11, 1); day <= Date.UTC(2027, 0, 31); day += 86_400_000) {
+    const ids = [...hoursOf(2026, 11, 31)]
+    for (let day = Date.UTC(2026, 10, 1); day <= Date.UTC(2026, 11, 31); day += 86_400_000) {
       ids.push(new Date(day).toISOString().slice(0, 10))
     }
 
