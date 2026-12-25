@@ -59,6 +59,14 @@ it("the basic look is the default, and every theme that was free stays free", ()
   expect(Object.keys(BOARD_THEMES).sort()).toEqual(THEMES.map(({ id }) => id).sort())
 })
 
+it("neon, every season and two holidays unlock one after the other, and the last by round 30", () => {
+  expect(locked.map(({ id }) => id)).toEqual(["landmarks", "neon", "festive", "winter", "spring", "summer", "autumn", "spooky"])
+  const steps = locked.map(({ rounds }, index) => rounds - (locked[index - 1]?.rounds ?? 0))
+  // Never a long wait for the next one
+  expect(steps.every((step) => step >= 1 && step <= 4)).toBe(true)
+  expect(locked.at(-1)!.rounds).toBe(30)
+})
+
 it("a round counts once towards the themes, also when its results are opened again", () => {
   const once = countRound(NOTHING, "random-1")
   expect(once.rounds).toBe(1)

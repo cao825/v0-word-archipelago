@@ -7,7 +7,19 @@ import type { ScoreRecord } from "./scoreRecord"
  * The looks of the game, and the rounds that unlock them. A theme changes only the look. Pure:
  * storage lives in lib/utils/themeStorage.ts.
  */
-export type GameTheme = "tropical" | "sunset" | "stormy" | "volcanic" | "landmarks"
+export type GameTheme =
+  | "tropical"
+  | "sunset"
+  | "stormy"
+  | "volcanic"
+  | "landmarks"
+  | "neon"
+  | "festive"
+  | "winter"
+  | "spring"
+  | "summer"
+  | "autumn"
+  | "spooky"
 
 export interface ThemeInfo {
   id: GameTheme
@@ -23,6 +35,13 @@ export const THEMES: readonly ThemeInfo[] = [
   { id: "stormy", name: "Stormy", rounds: 0 },
   { id: "volcanic", name: "Volcanic", rounds: 0 },
   { id: "landmarks", name: "Landmarks", rounds: 3 },
+  { id: "neon", name: "Neon", rounds: 7 },
+  { id: "festive", name: "Festive", rounds: 10 },
+  { id: "winter", name: "Winter", rounds: 14 },
+  { id: "spring", name: "Spring", rounds: 18 },
+  { id: "summer", name: "Summer", rounds: 22 },
+  { id: "autumn", name: "Autumn", rounds: 26 },
+  { id: "spooky", name: "Spooky", rounds: 30 },
 ]
 
 export const DEFAULT_THEME: GameTheme = THEMES[0].id
