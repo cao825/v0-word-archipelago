@@ -1,0 +1,99 @@
+- id: WORDISLES-T32
+  title: "start screen: today's Daily and this hour's puzzle each say open, in play, or done with their points, and which to play next"
+  repo: v0-word-archipelago
+  type: implement
+  status: queued
+  attempts: 0
+  origin: architect
+  verify: auto
+  priority: 1
+  risk: medium
+  files:
+    - components/puzzle-mode-picker.tsx
+    - __tests__/puzzleStatus.test.tsx
+  design: |
+    Before a round, components/game-board.tsx renders <PuzzleModePicker mode onChange onShowPastDays onDealRandom
+    notice> (only while !gameActive && !gameOver). The picker draws a role="group" aria-label="Puzzle" row of four
+    buttons whose whole text is "Hourly", "Daily", "Past Days" and "Random", a role="status" notice line, and, read
+    after mounting, the "N-day daily streak" line (currentStreak, lib/services/dailyStats.ts). No button or line says
+    whether today's Daily or this hour's puzzle is still open or already played, or what it scored; a player learns
+    it only by pressing a tab and then Start. The Past Days dialog (components/past-days-list.tsx, describeDay) already
+    says this for earlier days, from loadRounds() and isDayInStreak.
+    1. components/puzzle-mode-picker.tsx gains a status line under the button row, a <p data-testid="puzzle-status">
+       of text-xs, ONE line on a 390-pixel-wide phone, OUTSIDE every button: the tests find buttons by their exact
+       trimmed text (findButton in __tests__/mount.ts), so the four button texts must not change. It holds, in order:
+       - "Daily: " + the Daily state, for id currentPuzzleId("daily");
+       - " · Hourly: " + the Hourly state, for id currentPuzzleId("hourly");
+       - " · Play next: " + "Daily" when the Daily is open or in play, else "Hourly" when the hourly is open or in play,
+         else "a past day or Random".
+       A state is read from round = loadRounds()[id] (lib/utils/roundStorage.ts) and loadDailyStats():
+       - round exists and (round.finished || isOver(round)) -> "done, {round.score} points";
+       - round exists otherwise -> "in play";
+       - no round, the Daily only, and isDayInStreak(stats, id) -> "done" (as describeDay's "Played");
+       - otherwise -> "open".
+       A done state shows in the muted text colour with a lucide Check icon (aria-hidden), an open one in the green
+       that past-days-list uses for "Play". The text stays plain so it reads the same with less motion or no sound.
+    2. As the streak line does, the states are read in an effect after mounting (the server has no storage; render
+       nothing for the line until then), again when the mode prop changes, and again when the hour turns: a
+       setTimeout of msUntilNextPuzzle("hourly") + 1000 ms (lib/utils/puzzleClock.ts) re-reads and re-arms, and is
+       cleared on unmount. The picker remounts after every round, so a just-finished round shows on return.
+    3. __tests__/puzzleStatus.test.tsx (Vitest) fakes only Date at 2026-12-23T12:30:00Z (as __tests__/noReplay.test.tsx
+       does), clears localStorage before each test, writes saved rounds with saveRound and stats with the storage helper
+       of lib/utils/dailyStatsStorage.ts, and mounts <PuzzleModePicker mode="hourly" onChange={() => {}}
+       onShowPastDays={() => {}} onDealRandom={() => {}} /> with the helpers of __tests__/mount.ts. Titles:
+       - "WORDISLES-T32 with nothing played the first screen says both puzzles are open and to play the Daily next":
+         the status line reads "Daily: open · Hourly: open · Play next: Daily".
+       - "WORDISLES-T32 a finished daily says it is done with its points and sends the player to the hourly":
+         with a finished daily round of score 6455 for "2026-12-23", the line contains "Daily: done, 6455 points" and
+         "Play next: Hourly".
+       - "WORDISLES-T32 a daily counted only by the streak is done, and an unfinished hourly shows as being played": with stats
+         lastPlayed "2026-12-23" and no daily round, and an hourly round for "2026-12-23-12" with finished false and
+         endsAt in the future, the line contains "Daily: done ·", "Hourly: in play" and "Play next: Hourly".
+       - "WORDISLES-T32 with both played the first screen points to a past day or Random": both rounds finished, the
+         line ends with "Play next: a past day or Random", and the four buttons' texts are still exactly "Hourly",
+         "Daily", "Past Days" and "Random".
+    Do not change components/game-board.tsx (WORDISLES-T30 edits it), components/past-days-list.tsx, the notice line,
+    the streak line, any storage module or its format, which puzzles may be replayed, the scoring or the leaderboard.
+    Nothing new is saved and nothing is sent to a server.
+    INVARIANT daily-tab-opens-result: pressing Daily after today's daily was played still opens its result, not a new round.
+  acceptance:
+    - claim: "With nothing played, the start screen says that today's Daily and this hour's puzzle are open, and to play the Daily next."
+      proof: "unit test: WORDISLES-T32 with nothing played the first screen says both puzzles are open and to play the Daily next"
+    - claim: "A finished daily says it is done and how many points it scored, and the screen sends the player to the hourly puzzle."
+      proof: "unit test: WORDISLES-T32 a finished daily says it is done with its points and sends the player to the hourly"
+    - claim: "A daily known only from the streak shows as done, and an hourly round under way shows as in play."
+      proof: "unit test: WORDISLES-T32 a daily counted only by the streak is done, and an unfinished hourly shows as being played"
+    - claim: "With both puzzles played, the screen points to a past day or a random board, and the four tab names are unchanged."
+      proof: "unit test: WORDISLES-T32 with both played the first screen points to a past day or Random"
+    - claim: "The picker renders the status line."
+      proof: "grep: data-testid=\"puzzle-status\" in components/puzzle-mode-picker.tsx"
+    - claim: "invariant:daily-tab-opens-result pressing Daily after today's daily was played still opens its result, not a new round."
+      kind: guard
+      proof: "unit test: goes from the results to the hourly puzzle, and Daily leads back to the results"
+  rationale: |
+    Roadmap goal 9, "A clear first screen" (decided): "It shows at a glance which puzzles are still open, which are done
+    and how they went, and what to play next, on a phone without scrolling." Goals 1 to 5 are reached. Goal 6 has its
+    remaining work filed as WORDISLES-T30, goal 7 got its new goal kinds in WORDISLES-T25 (merged), and goal 8 is in
+    flight as open PR #253 (WORDISLES-T31). Goal 9 has no task, and this one edits none of their files
+    (T30: game-board.tsx, live-word-display.tsx, island-feedback.tsx; T31: game-over-modal.tsx and new word-record
+    files), so it can be built at the same time.
+    Source: https://github.com/craigoley/v0-word-archipelago/blob/HEAD/plan/roadmap.md
+    What the user notices: under the Hourly / Daily / Past Days / Random tabs, the start screen now reads, for example,
+    "Daily: done, 6455 points · Hourly: open · Play next: Hourly". A player coming back tomorrow sees at a glance what
+    is still open and what to play, without pressing a tab and then Start to find out.
+    Settled by lookup: is this already filed or decided? -> no; no shard in plan/tasks.d/ (WORDISLES-T1 to T31) names
+      goal 9 or puzzle-mode-picker.tsx's buttons, and plan/tasks.yaml holds no task. WORDISLES-T24 (merged) shows a
+      notice only for a finished hourly puzzle and says nothing of the Daily, of points, or of what to play next.
+    Settled by lookup: does the picker show any state today? -> no; its buttons read only "Hourly", "Daily", "Past
+      Days" and "Random", plus the notice and the streak line (components/puzzle-mode-picker.tsx on main).
+    Settled by lookup: where do the states come from? -> SavedRound has puzzleId, mode, endsAt, finished and score
+      (lib/services/savedRound.ts, with isOver); loadRounds() is keyed by puzzle id, "YYYY-MM-DD" for the daily and
+      "YYYY-MM-DD-HH" for the hourly (lib/utils/roundStorage.ts, lib/utils/puzzleClock.ts); a daily played before
+      rounds were saved is known only from isDayInStreak (lib/services/dailyStats.ts), as past-days-list.tsx does.
+    Settled by lookup: why a line outside the buttons and not text in them? -> the tests press buttons by exact trimmed
+      text (findButton in __tests__/mount.ts: button.textContent?.trim() === name), and dailyOnce.test.tsx presses
+      "Daily", so text inside a button would break them.
+    Settled by lookup: is a guard for the Daily tab already in main? -> yes; "goes from the results to the hourly
+      puzzle, and Daily leads back to the results" (__tests__/dailyOnce.test.tsx).
+    Settled by lookup: is this out of scope under "Not now"? -> no; it reads what is saved and saves nothing, with no
+      account, server data or scoring change.
