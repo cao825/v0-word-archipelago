@@ -95,10 +95,9 @@ is NOT in that list** — workflow/CI PRs auto-merge normally (confirmed #52). T
 special-cased workflow file is `claude-review.yml`, which `paths-ignore` SKIPS (a
 separate mechanism from the restore).
 
-**Branch protection on `main`** (REST, #38; corrected #40; Semgrep added PR-B):
-required status checks = `["verify", "Analyze (javascript-typescript)", "Vercel",
-"Semgrep arch-invariants"]` (the 4 that report on **every** PR incl. dependabot);
-`strict: true`; `enforce_admins: false` (admin escape hatch); no required reviews.
+**Branch protection on `main`** (REST, read again on 2026-12-25):
+the seven required status checks are listed in `CLAUDE.md`, "PR workflow". `strict: false`, so a
+branch that is behind `main` may merge; `enforce_admins: false` (admin escape hatch); no required reviews.
 `review-and-merge` is **not** required (a flaky-action day = merge-by-hand, not
 lockout). Auto-merge is enabled on the repo.
 
