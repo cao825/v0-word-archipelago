@@ -18,6 +18,8 @@ interface LiveWordDisplayProps {
   duplicateSubmission: boolean
   /** Why the last word was refused. */
   message?: string
+  /** A tap on an island that is not joined was just refused: `message` says why. */
+  refusedTap?: boolean
   news?: RoundNews | null
 }
 
@@ -27,6 +29,7 @@ export default function LiveWordDisplay({
   invalidSubmission,
   duplicateSubmission,
   message = "",
+  refusedTap = false,
   news = null,
 }: LiveWordDisplayProps) {
   // `displayWord` is derived directly from the `currentWord` prop — no local
@@ -44,7 +47,7 @@ export default function LiveWordDisplay({
 
   // Say why a word was refused. Most are cleared from the board at once, but a
   // single letter stays picked, so the reason must not depend on an empty word.
-  const refusal = (invalidSubmission || duplicateSubmission) && message
+  const refusal = (invalidSubmission || duplicateSubmission || refusedTap) && message
 
   // Nothing here waits for an animation: a swipe adds letters faster than one would end
   return (

@@ -58,7 +58,6 @@ import ModalOverlay from "./modal-overlay"
 import GameNotification from "./game-notification"
 import ShareResults from "./share-results"
 import LeaderboardButton from "./leaderboard-button"
-import { IslandFeedback } from "./island-feedback"
 
 const GameOverModal = lazy(() => import("./game-over-modal"))
 const MobileSettingsSheet = lazy(() => import("./mobile-settings-sheet"))
@@ -105,8 +104,15 @@ export default function GameBoard() {
   // What the last scored word earned, told in the word line until the next letter is picked
   const [news, setNews] = useState<RoundNews | null>(null)
   const [showGameNotification, setShowGameNotification] = useState(false)
-  const [invalidIslandClick, setInvalidIslandClick] = useState(false)
-  const [invalidClickPosition, setInvalidClickPosition] = useState({ x: 0, y: 0 })
+  // A tap on an island that is not joined was refused: the word line says why until the next pick
+  const [refusedTap, setRefusedTap] = useState(false)
+  const [pathAtRefusal, setPathAtRefusal] = useState(selectedIslands)
+  if (pathAtRefusal !== selectedIslands) {
+    // The picked islands changed, so the refusal is over (derived during render, as React advises)
+    setPathAtRefusal(selectedIslands)
+    setRefusedTap(false)
+  }
+  const refusedTapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [round, setRound] = useState(0)
   const [showPastDays, setShowPastDays] = useState(false)
   const [pickerNotice, setPickerNotice] = useState("")
@@ -380,14 +386,22 @@ export default function GameBoard() {
     setShowShareModal(true)
   }
 
-  const handleRefusedTap = (position: { x: number; y: number }) => {
-    setInvalidClickPosition(position)
-    setInvalidIslandClick(true)
-
-    setTimeout(() => {
-      setInvalidIslandClick(false)
-    }, 1000)
+  const handleRefusedTap = () => {
+    setRefusedTap(true)
+    // A later refusal restarts the time, so an earlier timer cannot cut it short
+    if (refusedTapTimerRef.current) clearTimeout(refusedTapTimerRef.current)
+    refusedTapTimerRef.current = setTimeout(() => {
+      refusedTapTimerRef.current = null
+      setRefusedTap(false)
+    }, 1500)
   }
+
+  useEffect(
+    () => () => {
+      if (refusedTapTimerRef.current) clearTimeout(refusedTapTimerRef.current)
+    },
+    [],
+  )
 
   // The letters appear when the clock starts, so nobody can study a board for free
   const shownIslands = useMemo(
@@ -436,6 +450,7 @@ export default function GameBoard() {
             invalidSubmission={invalidSubmission}
             duplicateSubmission={duplicateSubmission}
             message={message}
+            refusedTap={refusedTap}
             news={gameActive ? news : null}
           />
         )}
@@ -490,7 +505,6 @@ export default function GameBoard() {
                     : "[--around:23rem] [--least:320px]"
                 }`}
               >
-                <IslandFeedback isActive={invalidIslandClick} position={invalidClickPosition} />
                 <IslandMap
                   islands={shownIslands}
                   selectedIslands={selectedIslands}
