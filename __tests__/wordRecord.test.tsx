@@ -43,13 +43,12 @@ it("WORDISLES-T31 a round with a longer word than any before says it is a new lo
   expect(pageText()).toContain("New longest word!")
   expect(pageText()).toContain("ISLANDS beats your CAT")
   expect(loadWordRecord()).toEqual({ longestWord: "islands" })
-})
 
-it("WORDISLES-T31 a new longest word is still called new after the score prompt is skipped", async () => {
+  // An hourly round: the score prompt takes the place of the results, and Skip brings the results
+  // back. The record was saved when the results first opened, and it is still called new.
+  unmountAll()
   saveRecord("cat")
-
   await showResults(["islands", "cat"], "hourly")
-  // The score prompt takes the place of the results, and Skip brings the results back.
   await vi.waitFor(() => expect(findButton("Submit Score")).toBeDefined(), { timeout: 5_000 })
   await click("Skip")
 
