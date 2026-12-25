@@ -17,6 +17,7 @@
     - __tests__/daysPlayed.test.tsx
     - __tests__/scoreRecord.test.tsx
     - __tests__/wordRecord.test.tsx
+    - "components/game-board.tsx"
   design: |
     The results (components/game-over-modal.tsx) compare a round with the player's earlier rounds in three ways today:
     DailyResult (daily rounds only: "N-day streak", "Longest N · Best score N"), ScoreRecord (WORDISLES-T33, best score
