@@ -23,6 +23,10 @@ HTMLCanvasElement.prototype.getContext = vi.fn(() => ({
   restore: vi.fn(),
   save: vi.fn(),
   fillText: vi.fn(),
+  strokeText: vi.fn(),
+  ellipse: vi.fn(),
+  translate: vi.fn(),
+  scale: vi.fn(),
 }))
 
 // Mock requestAnimationFrame

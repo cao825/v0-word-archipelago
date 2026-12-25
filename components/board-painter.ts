@@ -2,6 +2,7 @@ import type { Island } from "@/lib/slices/gameSlice"
 import type { Point } from "@/lib/utils/linkGeometry"
 import { BOARD_SIZE, BONUS_WORD_MIN_LENGTH } from "@/lib/constants"
 import type { BoardPalette } from "./board-palettes"
+import { drawIsland, kindsOf, noise, traceCoast, type IslandKind } from "./island-art"
 
 /** Everything on the board that changes only when the player does something. */
 export interface BoardScene {
@@ -14,13 +15,18 @@ export interface BoardScene {
   palette: BoardPalette
 }
 
-const NEXT_RING_SCALE = 1.18
-const NEXT_RING_COLOR = "rgba(224, 242, 254, 0.8)"
-const REFUSED_RING_SCALE = 1.25
-const REFUSED_RING_COLOR = "#ef4444"
+/** The marks around an island follow its coast. Only an island that matters right now has one. */
+const MARK_REACH = 1.13
+const MARK_WIDTH = 4
+const NEXT_MARK_COLOR = "rgba(255, 255, 255, 0.95)"
+const REFUSED_MARK_COLOR = "#ef4444"
+const SHALLOWS_REACH = 1.24
+/** The letter stands on the front of its island, so that the landmark behind it stays in view. */
+const LETTER_DROP = 0.24
 const NEXT_LINK_COLOR = "rgba(255, 255, 255, 0.85)"
-const LINK_COLOR = "rgba(255, 255, 255, 0.35)"
+const LINK_COLOR = "rgba(255, 255, 255, 0.45)"
 const PATH_COLOR = "#fcd34d"
+const LETTER_EDGE_COLOR = "#14202b"
 const GOOD_COLOR = "#a7f3d0"
 const BAD_COLOR = "#fca5a5"
 
@@ -38,6 +44,8 @@ const RIPPLE_GROWTH = 0.8
 const RIPPLE_MS = 450
 const TRAIL_MS = 650
 const TRAIL_WIDTH = 9
+/** How strong a ring or a trail is when it starts. The board must stay readable under it. */
+const MARK_STRENGTH = 0.6
 
 /** How big the light of a scored word is: a longer word rings out further, and a long word rings twice. */
 export function scoredBurst(letters: number): { ringScale: number; growth: number; waves: number; trailWidth: number } {
@@ -64,14 +72,6 @@ interface Trail {
 }
 
 const clock = () => performance.now()
-
-/** A fixed number from 0 to 1 for an island, so that it looks the same in every frame. */
-const noise = (seed: number): number => {
-  const value = Math.sin(seed * 12.9898) * 43758.5453
-  return value - Math.floor(value)
-}
-const seedOf = ({ id, position }: Island): number =>
-  [...id].reduce((sum, char) => sum + char.charCodeAt(0), 0) + position.x * 0.13 + position.y * 0.07
 
 /**
  * Draws the board. What stays still is drawn once, to a layer of its own, and copied into
@@ -225,7 +225,7 @@ export class BoardPainter {
 
     this.trails = this.trails.filter(({ start }) => now - start < TRAIL_MS)
     for (const { points, color, start, width } of this.trails) {
-      ctx.globalAlpha = 1 - (now - start) / TRAIL_MS
+      ctx.globalAlpha = MARK_STRENGTH * (1 - (now - start) / TRAIL_MS)
       ctx.strokeStyle = color
       ctx.lineWidth = width
       ctx.lineCap = "round"
@@ -239,9 +239,9 @@ export class BoardPainter {
     for (const { x, y, size, growth, color, start } of this.ripples) {
       const age = (now - start) / RIPPLE_MS
       if (age < 0) continue
-      ctx.globalAlpha = 1 - age
+      ctx.globalAlpha = MARK_STRENGTH * (1 - age)
       ctx.strokeStyle = color
-      ctx.lineWidth = 5 * (1 - age) + 1
+      ctx.lineWidth = 3 * (1 - age) + 1
       ctx.beginPath()
       ctx.arc(x, y, size * (1 + age * growth), 0, Math.PI * 2)
       ctx.stroke()
@@ -255,15 +255,21 @@ export class BoardPainter {
     ctx.setTransform(scale, 0, 0, scale, 0, 0)
     ctx.clearRect(0, 0, BOARD_SIZE, BOARD_SIZE)
 
-    for (const island of scene.islands) drawShallows(ctx, island, scene.palette)
+    const kinds = kindsOf(scene.islands)
+    drawShallows(ctx, scene, kinds)
     drawLinks(ctx, scene)
-    for (const island of scene.islands) {
-      const step = scene.selectedIslands.indexOf(island.id)
-      if (scene.nextIslands.has(island.id)) drawRing(ctx, island, NEXT_RING_SCALE, NEXT_RING_COLOR, 3)
-      if (scene.refusedIsland === island.id) drawRing(ctx, island, REFUSED_RING_SCALE, REFUSED_RING_COLOR, 5)
-      drawIsland(ctx, island, scene.palette, step !== -1)
-      drawLetter(ctx, island, this.font, step !== -1)
-    }
+    for (const island of scene.islands) drawMark(ctx, island, kinds.get(island.id)!, scene)
+    // The islands in front cover the ones behind them
+    const backToFront = [...scene.islands].sort((a, b) => a.position.y - b.position.y)
+    for (const island of backToFront) drawIsland(ctx, island, kinds.get(island.id)!)
+
+    // The weather colours the land, but not the letters
+    ctx.globalCompositeOperation = "source-atop"
+    ctx.fillStyle = scene.palette.light
+    ctx.fillRect(0, 0, BOARD_SIZE, BOARD_SIZE)
+    ctx.globalCompositeOperation = "source-over"
+
+    for (const island of backToFront) drawLetter(ctx, island, this.font, scene.selectedIslands.includes(island.id))
   }
 }
 
@@ -293,20 +299,21 @@ function drawSea(ctx: CanvasRenderingContext2D, water: CanvasGradient, glint: st
     ctx.beginPath()
     ctx.moveTo(x - length, y)
     ctx.quadraticCurveTo(x - length / 2, y - 5, x, y)
-    ctx.quadraticCurveTo(x + length / 2, y - 5, x + length, y)
+    ctx.quadraticCurveTo(x + length / 2, y + 5, x + length, y)
     ctx.stroke()
   }
   ctx.globalAlpha = 1
 }
 
-function drawShallows(ctx: CanvasRenderingContext2D, { position: { x, y }, size }: Island, { shallow }: BoardPalette) {
-  const reach = size * 1.75
-  const gradient = ctx.createRadialGradient(x, y, size * 0.8, x, y, reach)
-  gradient.addColorStop(0, shallow[0])
-  gradient.addColorStop(1, shallow[1])
-  ctx.fillStyle = gradient
+/** Shallow water along every coast: one flat colour, so that islands close together share it. */
+function drawShallows(
+  ctx: CanvasRenderingContext2D,
+  { islands, palette }: BoardScene,
+  kinds: ReadonlyMap<string, IslandKind>,
+): void {
   ctx.beginPath()
-  ctx.arc(x, y, reach, 0, Math.PI * 2)
+  for (const island of islands) traceCoast(ctx, island, kinds.get(island.id)!, SHALLOWS_REACH)
+  ctx.fillStyle = palette.shallow
   ctx.fill()
 }
 
@@ -359,126 +366,59 @@ function drawLinks(ctx: CanvasRenderingContext2D, { islands, selectedIslands, ne
   }
 }
 
-function drawRing(ctx: CanvasRenderingContext2D, island: Island, reach: number, color: string, width: number): void {
+/** A line along the coast of an island that was refused, can come next or is part of the word. */
+function drawMark(ctx: CanvasRenderingContext2D, island: Island, kind: IslandKind, scene: BoardScene): void {
+  const color =
+    (scene.refusedIsland === island.id && REFUSED_MARK_COLOR) ||
+    (scene.nextIslands.has(island.id) && NEXT_MARK_COLOR) ||
+    (scene.selectedIslands.includes(island.id) && PATH_COLOR)
+  if (!color) return
   ctx.beginPath()
-  ctx.arc(island.position.x, island.position.y, island.size * reach, 0, Math.PI * 2)
+  // A little lower than the coast, to go round the cliff as well
+  traceCoast(ctx, island, kind, MARK_REACH, island.size * 0.07)
   ctx.strokeStyle = color
-  ctx.lineWidth = width
+  ctx.lineWidth = MARK_WIDTH
+  ctx.lineJoin = "round"
   ctx.stroke()
-}
-
-/** A closed shore with soft bends. Reach is a share of the island's size. */
-function traceShore(ctx: CanvasRenderingContext2D, island: Island, reach: number): void {
-  const seed = seedOf(island)
-  const count = 9
-  const points = Array.from({ length: count }, (_, index) => {
-    const angle = (index / count) * Math.PI * 2 + noise(seed) * Math.PI
-    const radius = island.size * reach * (0.88 + noise(seed + index + 1) * 0.2)
-    return { x: island.position.x + Math.cos(angle) * radius, y: island.position.y + Math.sin(angle) * radius }
-  })
-  const between = (a: Point, b: Point) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })
-  const start = between(points[count - 1], points[0])
-  ctx.beginPath()
-  ctx.moveTo(start.x, start.y)
-  points.forEach((point, index) => {
-    const end = between(point, points[(index + 1) % count])
-    ctx.quadraticCurveTo(point.x, point.y, end.x, end.y)
-  })
-  ctx.closePath()
-}
-
-function drawIsland(ctx: CanvasRenderingContext2D, island: Island, palette: BoardPalette, isPicked: boolean): void {
-  const {
-    position: { x, y },
-    size,
-  } = island
-  const fill = ([light, dark]: readonly [string, string]) => {
-    const gradient = ctx.createLinearGradient(x - size * 0.6, y - size, x + size * 0.5, y + size)
-    gradient.addColorStop(0, light)
-    gradient.addColorStop(1, dark)
-    ctx.fillStyle = gradient
-    ctx.fill()
-  }
-
-  ctx.save()
-  ctx.shadowColor = "rgba(3, 30, 48, 0.55)"
-  ctx.shadowBlur = 10
-  ctx.shadowOffsetY = 5
-  traceShore(ctx, island, 1.06)
-  fill(isPicked ? ["#fff7d6", "#fbbf24"] : palette.sand)
-  ctx.restore()
-
-  traceShore(ctx, island, 0.84)
-  fill(palette.grass[Math.floor(seedOf(island)) % palette.grass.length])
-
-  drawPalm(ctx, island, palette)
-}
-
-/** One palm on the left shore: the points badge is on the right. */
-function drawPalm(ctx: CanvasRenderingContext2D, island: Island, { frond }: BoardPalette): void {
-  const seed = seedOf(island)
-  const angle = Math.PI * (0.92 + noise(seed + 30) * 0.3)
-  const height = island.size * (0.5 + noise(seed + 31) * 0.15)
-  const base = {
-    x: island.position.x + Math.cos(angle) * island.size * 0.82,
-    y: island.position.y + Math.sin(angle) * island.size * 0.82 + height * 0.35,
-  }
-  const top = { x: base.x - height * 0.22, y: base.y - height }
-
-  ctx.lineCap = "round"
-  ctx.strokeStyle = "#8a5a2b"
-  ctx.lineWidth = 3.5
-  ctx.beginPath()
-  ctx.moveTo(base.x, base.y)
-  ctx.quadraticCurveTo(base.x + height * 0.05, base.y - height * 0.6, top.x, top.y)
-  ctx.stroke()
-
-  ctx.fillStyle = frond
-  ctx.strokeStyle = "rgba(5, 46, 22, 0.55)"
-  ctx.lineWidth = 0.75
-  const length = height * 0.72
-  for (const turn of [-2.95, -2.3, -1.45, -0.7, -0.1]) {
-    const tip = { x: top.x + Math.cos(turn) * length, y: top.y + Math.sin(turn) * length * 0.55 + length * 0.32 }
-    const bend = { x: top.x + Math.cos(turn) * length * 0.55, y: top.y + Math.sin(turn) * length * 0.8 - length * 0.12 }
-    ctx.beginPath()
-    ctx.moveTo(top.x, top.y)
-    ctx.quadraticCurveTo(bend.x, bend.y - 2, tip.x, tip.y)
-    ctx.quadraticCurveTo(bend.x, bend.y + 5, top.x, top.y)
-    ctx.fill()
-    ctx.stroke()
-  }
 }
 
 function drawLetter(ctx: CanvasRenderingContext2D, island: Island, font: string, isPicked: boolean): void {
   if (!island.letter) return
-  const {
-    position: { x, y },
-    size,
-    multiplier = 1,
-  } = island
+  const { position, size, multiplier = 1 } = island
+  const x = position.x
+  const y = position.y + size * LETTER_DROP
 
-  ctx.beginPath()
-  ctx.arc(x, y, size * 0.56, 0, Math.PI * 2)
-  ctx.fillStyle = isPicked ? "#fbbf24" : "rgba(4, 47, 36, 0.62)"
-  ctx.fill()
+  if (isPicked) {
+    ctx.beginPath()
+    ctx.arc(x, y, size * 0.54, 0, Math.PI * 2)
+    ctx.fillStyle = PATH_COLOR
+    ctx.fill()
+  }
 
   ctx.textAlign = "center"
   ctx.textBaseline = "middle"
-  ctx.font = `800 ${Math.round(size * 0.86)}px ${font}`
-  ctx.fillStyle = isPicked ? "#3b1d04" : "#ffffff"
+  ctx.font = `800 ${Math.round(size * 0.92)}px ${font}`
   // Capitals sit above the middle of their line
-  ctx.fillText(island.letter, x, y + size * 0.05)
+  const textY = y + size * 0.05
+  if (!isPicked) {
+    ctx.strokeStyle = LETTER_EDGE_COLOR
+    ctx.lineWidth = size * 0.2
+    ctx.lineJoin = "round"
+    ctx.strokeText(island.letter, x, textY)
+  }
+  ctx.fillStyle = isPicked ? "#3b1d04" : "#ffffff"
+  ctx.fillText(island.letter, x, textY)
 
   if (multiplier > 1) {
-    const badge = { x: x + size * 0.72, y: y - size * 0.66 }
+    const badge = { x: x + size * 0.78, y: y + size * 0.42 }
     ctx.beginPath()
-    ctx.arc(badge.x, badge.y, 15, 0, Math.PI * 2)
+    ctx.arc(badge.x, badge.y, 14, 0, Math.PI * 2)
     ctx.fillStyle = multiplier === 3 ? "#b91c1c" : "#c2410c"
     ctx.fill()
     ctx.strokeStyle = "#ffffff"
     ctx.lineWidth = 2
     ctx.stroke()
-    ctx.font = `800 17px ${font}`
+    ctx.font = `800 16px ${font}`
     ctx.fillStyle = "#ffffff"
     ctx.fillText(`${multiplier}×`, badge.x, badge.y + 1)
   }
