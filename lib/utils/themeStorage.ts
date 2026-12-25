@@ -34,11 +34,16 @@ export function loadThemeProgress(): ThemeProgress {
     if (
       saved &&
       isCount(saved.rounds) &&
-      isCount(saved.toldRounds) &&
       Array.isArray(saved.counted) &&
       saved.counted.every((id: unknown) => typeof id === "string")
     ) {
-      return { rounds: saved.rounds, toldRounds: saved.toldRounds, counted: saved.counted }
+      // The first version kept no list. Its players hear about their themes once more.
+      const told: unknown[] = Array.isArray(saved.told) ? saved.told : []
+      return {
+        rounds: saved.rounds,
+        told: THEMES.map(({ id }) => id).filter((id) => told.includes(id)),
+        counted: saved.counted,
+      }
     }
   } catch {
     // Damaged: start again below
@@ -62,8 +67,8 @@ export function saveThemeRound(puzzleId: string): { progress: ThemeProgress; unl
   return { progress, unlocked: unlockedNews(progress) }
 }
 
-/** Remember that the player saw what this many rounds unlocked. */
-export const saveThemeNewsSeen = (rounds: number): void => saveProgress(tellNews(loadThemeProgress(), rounds))
+/** Remember that the player was told about these themes. */
+export const saveThemeNewsSeen = (themes: ThemeInfo[]): void => saveProgress(tellNews(loadThemeProgress(), themes))
 
 /** The theme chosen on this device, or the default when there is none or it is not unlocked. */
 export function loadTheme(): GameTheme {
