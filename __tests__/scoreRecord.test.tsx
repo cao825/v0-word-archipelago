@@ -98,5 +98,5 @@ it("WORDISLES-T33 a daily round shows no best-score line and the saved games kee
   expect(stats.bestScore).toBe(500)
   expect(window.localStorage.getItem(RECORD_KEY)).toBeNull()
   const written = vi.mocked(window.localStorage.setItem).mock.calls.map(([key]) => key)
-  expect([...new Set(written)].sort()).toEqual(["wordArchipelago_daily", "wordArchipelago_themeProgress", "wordArchipelago_wordRecord"])
+  expect([...new Set(written)].sort()).toEqual(["wordArchipelago_daily", "wordArchipelago_daysPlayed", "wordArchipelago_themeProgress", "wordArchipelago_wordRecord"])
 })
