@@ -93,15 +93,17 @@ export default function GameOverModal({
     [foundWords],
   )
 
+  // The shared leaderboard compares hourly boards, so other scores stay on this device.
+  // Results opened again already had their chance to be saved there.
+  const asksForInitials = puzzleMode === "hourly" && !resultsReopened && score > 0 && !scoreSubmitted
+
   // Check if score qualifies for leaderboard - only check once when component mounts
   useEffect(() => {
-    // The shared leaderboard compares hourly boards, so other scores stay on this device.
-    // Results opened again already had their chance to be saved there.
-    if (puzzleMode === "hourly" && !resultsReopened && score > 0 && !scoreSubmitted) {
+    if (asksForInitials) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- One-time reveal gated by (score > 0 && !scoreSubmitted): fires at most once when the modal opens with a qualifying score; the guard prevents a re-render loop.
       setShowScoreSubmission(true)
     }
-  }, [puzzleMode, resultsReopened, score, scoreSubmitted])
+  }, [asksForInitials])
 
   // Update the onShare function to show the share results
   const handleShare = () => {
@@ -255,7 +257,7 @@ export default function GameOverModal({
 
               {puzzleMode === "daily" && score > 0 && <DailyResult puzzleId={puzzleDate} score={score} />}
               {puzzleMode !== "daily" && score > 0 && <ScoreRecord mode={puzzleMode} score={score} roundKey={foundWords} />}
-              {score > 0 && <ThemeProgress puzzleId={puzzleDate} roundKey={foundWords} />}
+              {score > 0 && <ThemeProgress puzzleId={puzzleDate} roundKey={foundWords} isOnScreen={!asksForInitials} />}
 
               {/* Game highlights section */}
               {foundWords.length > 0 && (

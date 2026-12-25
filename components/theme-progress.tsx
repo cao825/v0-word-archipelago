@@ -4,13 +4,15 @@ import { useEffect, useState } from "react"
 import { useAppSelector } from "@/lib/hooks/hooks"
 import { useChooseTheme } from "@/lib/hooks/use-theme"
 import { nextTheme, type ThemeInfo } from "@/lib/services/themes"
-import { saveThemeRound } from "@/lib/utils/themeStorage"
+import { saveThemeNewsSeen, saveThemeRound } from "@/lib/utils/themeStorage"
 import ThemePreview from "./theme-preview"
 
 interface ThemeProgressProps {
   puzzleId: string
   /** The round's found words: the same list for the whole round, a new one for the next. */
   roundKey: string[]
+  /** False while the results wait behind the leaderboard question: the round counts, but its news is not seen yet. */
+  isOnScreen: boolean
 }
 
 type Counted = ReturnType<typeof saveThemeRound>
@@ -26,7 +28,7 @@ export const roundsLeft = (theme: ThemeInfo, rounds: number): string => {
 }
 
 /** Counts a round towards the themes, and says what it unlocked or what comes next. */
-export default function ThemeProgress({ puzzleId, roundKey }: ThemeProgressProps) {
+export default function ThemeProgress({ puzzleId, roundKey, isOnScreen }: ThemeProgressProps) {
   const [counted, setCounted] = useState<Counted | null>(null)
   const current = useAppSelector((state) => state.game.theme)
   const chooseTheme = useChooseTheme()
@@ -37,9 +39,10 @@ export default function ThemeProgress({ puzzleId, roundKey }: ThemeProgressProps
       saved = saveThemeRound(puzzleId)
       countedRounds.set(roundKey, saved)
     }
+    if (isOnScreen) saveThemeNewsSeen(saved.progress.rounds)
     // eslint-disable-next-line react-hooks/set-state-in-effect -- The result comes from the save itself, which must run once the results are really on screen, not during render.
     setCounted(saved)
-  }, [puzzleId, roundKey])
+  }, [puzzleId, roundKey, isOnScreen])
 
   if (!counted) return null
 

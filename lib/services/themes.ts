@@ -1,5 +1,6 @@
-import type { DailyStats } from "./dailyStats"
-import type { SavedRound } from "./savedRound"
+import { PAST_DAYS_SHOWN } from "../constants"
+import { isDayInStreak, type DailyStats } from "./dailyStats"
+import { isOver, type SavedRound } from "./savedRound"
 import type { ScoreRecord } from "./scoreRecord"
 
 /**
@@ -36,8 +37,22 @@ export interface ThemeProgress {
   counted: string[]
 }
 
-/** More than the number of past days that can be opened, so that none of them counts twice. */
-const COUNTED_KEPT = 60
+/** Only the newest days can be opened again, and of the hourly puzzles only the one of this hour. */
+const DAYS_KEPT = PAST_DAYS_SHOWN + 10
+const HOURS_KEPT = 5
+const RANDOM_KEPT = 5
+
+const isDay = (puzzleId: string) => /^\d{4}-\d{2}-\d{2}$/.test(puzzleId)
+const isHour = (puzzleId: string) => /^\d{4}-\d{2}-\d{2}-\d{2}$/.test(puzzleId)
+
+/** The counted puzzles to remember. Each kind has its own places, so that no other kind can push it out. */
+function toRemember(puzzleIds: string[]): string[] {
+  return [
+    ...puzzleIds.filter(isDay).sort().slice(-DAYS_KEPT),
+    ...puzzleIds.filter(isHour).sort().slice(-HOURS_KEPT),
+    ...puzzleIds.filter((id) => !isDay(id) && !isHour(id)).slice(-RANDOM_KEPT),
+  ]
+}
 
 export const isUnlocked = (theme: ThemeInfo, progress: ThemeProgress): boolean => progress.rounds >= theme.rounds
 
@@ -49,30 +64,39 @@ export const nextTheme = (progress: ThemeProgress): ThemeInfo | undefined =>
  * What a player who was here before themes had done already, as far as the device tells. It counts
  * low: rounds that left no trace are not guessed.
  */
-export function earlierProgress(rounds: SavedRound[], daily: DailyStats, record: ScoreRecord): ThemeProgress {
-  const scored = rounds.filter(({ finished, score }) => finished && score > 0)
-  const count = (mode: SavedRound["mode"]) => scored.filter((round) => round.mode === mode).length
+export function earlierProgress(
+  rounds: SavedRound[],
+  daily: DailyStats,
+  record: ScoreRecord,
+  now: number = Date.now(),
+): ThemeProgress {
+  // The player may have left before the results, so the clock decides whether a round is over
+  const counted = rounds.filter((round) => isOver(round, now) && round.score > 0).map(({ puzzleId }) => puzzleId)
+  // A daily puzzle opened again on a later day is saved as a past one, and is still part of the streak
+  const daysOutsideStreak = counted.filter((id) => isDay(id) && !isDayInStreak(daily, id)).length
+  const atLeastOne = (best: number) => (best > 0 ? 1 : 0)
   return {
     rounds:
-      Math.max(count("daily"), daily.longestStreak) +
-      Math.max(count("past"), record.past > 0 ? 1 : 0) +
-      Math.max(count("hourly"), record.hourly > 0 ? 1 : 0) +
-      (record.random > 0 ? 1 : 0),
+      Math.max(daily.streak + daysOutsideStreak, daily.longestStreak, atLeastOne(record.past)) +
+      Math.max(counted.filter(isHour).length, atLeastOne(record.hourly)) +
+      atLeastOne(record.random),
     toldRounds: 0,
-    counted: scored.map(({ puzzleId }) => puzzleId).slice(-COUNTED_KEPT),
+    counted: toRemember(counted),
   }
 }
 
-/** Add a round with a score, once for each puzzle, and say which themes the player should hear about. */
-export function countRound(progress: ThemeProgress, puzzleId: string): { progress: ThemeProgress; unlocked: ThemeInfo[] } {
-  const isNew = !progress.counted.includes(puzzleId)
-  const rounds = progress.rounds + (isNew ? 1 : 0)
-  return {
-    progress: {
-      rounds,
-      toldRounds: rounds,
-      counted: isNew ? [...progress.counted, puzzleId].slice(-COUNTED_KEPT) : progress.counted,
-    },
-    unlocked: THEMES.filter((theme) => theme.rounds > progress.toldRounds && theme.rounds <= rounds),
-  }
+/** Add a round with a score, once for each puzzle. */
+export function countRound(progress: ThemeProgress, puzzleId: string): ThemeProgress {
+  if (progress.counted.includes(puzzleId)) return progress
+  return { ...progress, rounds: progress.rounds + 1, counted: toRemember([...progress.counted, puzzleId]) }
 }
+
+/** The themes that the player has unlocked and was not told about yet. */
+export const unlockedNews = (progress: ThemeProgress): ThemeInfo[] =>
+  THEMES.filter((theme) => theme.rounds > progress.toldRounds && isUnlocked(theme, progress))
+
+/** The player was told what this many rounds unlocked. */
+export const tellNews = (progress: ThemeProgress, rounds: number): ThemeProgress => ({
+  ...progress,
+  toldRounds: Math.max(progress.toldRounds, rounds),
+})

@@ -3,7 +3,9 @@ import {
   DEFAULT_THEME,
   earlierProgress,
   isUnlocked,
+  tellNews,
   THEMES,
+  unlockedNews,
   type GameTheme,
   type ThemeInfo,
   type ThemeProgress,
@@ -45,18 +47,23 @@ export function loadThemeProgress(): ThemeProgress {
   return earlierProgress(rounds, loadDailyStats(), loadScoreRecord())
 }
 
+const saveProgress = (progress: ThemeProgress): void => save(PROGRESS_KEY, JSON.stringify(progress))
+
 /**
  * Notes what the player did before themes. Call it when the game opens: once a new round is
  * saved, it could no longer be told from the earlier ones.
  */
-export const startThemeProgress = (): void => save(PROGRESS_KEY, JSON.stringify(loadThemeProgress()))
+export const startThemeProgress = (): void => saveProgress(loadThemeProgress())
 
-/** Count a round with a score on this device, and return the themes that the player should hear about. */
+/** Count a round with a score on this device, and return the themes that the player was not told about yet. */
 export function saveThemeRound(puzzleId: string): { progress: ThemeProgress; unlocked: ThemeInfo[] } {
-  const result = countRound(loadThemeProgress(), puzzleId)
-  save(PROGRESS_KEY, JSON.stringify(result.progress))
-  return result
+  const progress = countRound(loadThemeProgress(), puzzleId)
+  saveProgress(progress)
+  return { progress, unlocked: unlockedNews(progress) }
 }
+
+/** Remember that the player saw what this many rounds unlocked. */
+export const saveThemeNewsSeen = (rounds: number): void => saveProgress(tellNews(loadThemeProgress(), rounds))
 
 /** The theme chosen on this device, or the default when there is none or it is not unlocked. */
 export function loadTheme(): GameTheme {

@@ -7,9 +7,10 @@ import ThemePicker from "../components/theme-picker"
 import { NO_DAILY_STATS } from "../lib/services/dailyStats"
 import type { SavedRound } from "../lib/services/savedRound"
 import { NO_SCORE_RECORD } from "../lib/services/scoreRecord"
-import { countRound, earlierProgress, nextTheme, THEMES, type ThemeProgress } from "../lib/services/themes"
-import gameReducer from "../lib/slices/gameSlice"
+import { countRound, earlierProgress, nextTheme, tellNews, THEMES, unlockedNews, type ThemeProgress } from "../lib/services/themes"
+import gameReducer, { restoreRound } from "../lib/slices/gameSlice"
 import { loadTheme, loadThemeProgress, saveTheme, saveThemeRound, startThemeProgress } from "../lib/utils/themeStorage"
+import type { PuzzleMode } from "../lib/utils/puzzleClock"
 import { click, findButton, mount, pageText, unmountAll } from "./mount"
 
 beforeEach(() => window.localStorage.clear())
@@ -33,7 +34,7 @@ const round = (puzzleId: string, mode: SavedRound["mode"], score = 50): SavedRou
 })
 
 const makeStore = () => configureStore({ reducer: { game: gameReducer } })
-const showResults = (puzzleId: string, score = 40, store = makeStore()) =>
+const showResults = (puzzleId: string, score = 40, store = makeStore(), puzzleMode: PuzzleMode = "random") =>
   mount(
     <Provider store={store}>
       <GameOverModal
@@ -47,7 +48,7 @@ const showResults = (puzzleId: string, score = 40, store = makeStore()) =>
         onShowPastDays={() => {}}
         onShare={() => {}}
         puzzleDate={puzzleId}
-        puzzleMode="random"
+        puzzleMode={puzzleMode}
       />
     </Provider>,
   )
@@ -60,29 +61,47 @@ it("the basic look is the default, and every theme that was free stays free", ()
 
 it("a round counts once towards the themes, also when its results are opened again", () => {
   const once = countRound(NOTHING, "random-1")
-  expect(once.progress.rounds).toBe(1)
-  expect(countRound(once.progress, "random-1").progress.rounds).toBe(1)
-  expect(countRound(once.progress, "random-2").progress.rounds).toBe(2)
+  expect(once.rounds).toBe(1)
+  expect(countRound(once, "random-1").rounds).toBe(1)
+  expect(countRound(once, "random-2").rounds).toBe(2)
+
+  // A past day and this hour's puzzle can still be opened after many random boards
+  let progress = countRound(countRound(NOTHING, "2026-12-01"), "2026-12-25-14")
+  for (let index = 0; index < 100; index++) progress = countRound(progress, `random-${index}`)
+  expect(countRound(progress, "2026-12-01").rounds).toBe(102)
+  expect(countRound(progress, "2026-12-25-14").rounds).toBe(102)
 })
 
 it("a theme unlocks at its number of rounds, and the player hears it once", () => {
   const before = { ...NOTHING, rounds: first.rounds - 1, toldRounds: first.rounds - 1 }
   expect(nextTheme(before)?.id).toBe(first.id)
+  expect(unlockedNews(before)).toEqual([])
 
   const reached = countRound(before, "random-1")
-  expect(reached.unlocked.map(({ id }) => id)).toContain(first.id)
-  expect(countRound(reached.progress, "random-2").unlocked.map(({ id }) => id)).not.toContain(first.id)
+  expect(unlockedNews(reached).map(({ id }) => id)).toEqual([first.id])
+  expect(unlockedNews(countRound(tellNews(reached, reached.rounds), "random-2"))).toEqual([])
+
+  // Two daily puzzles in a row are two rounds, also when one was opened again as a past day
+  const daily = { ...NO_DAILY_STATS, lastPlayed: "2026-12-24", streak: 2, longestStreak: 2 }
+  const reopened = [round("2026-12-23", "past"), round("2026-12-24", "daily")]
+  expect(earlierProgress(reopened, daily, { ...NO_SCORE_RECORD, past: 50 }).rounds).toBe(2)
 })
 
 it("rounds from before themes count, and the first results tell what they unlocked", () => {
-  const daily = { ...NO_DAILY_STATS, lastPlayed: "2026-12-24", streak: 2, longestStreak: 4 }
+  const daily = { ...NO_DAILY_STATS, lastPlayed: "2026-12-24", streak: 4, longestStreak: 4 }
   const rounds = [round("2026-12-23", "daily"), round("2026-12-24", "daily"), round("2026-12-01", "past"), round("2026-12-02", "past", 0)]
   const progress = earlierProgress(rounds, daily, { ...NO_SCORE_RECORD, random: 90 })
 
   // Four daily puzzles in a row, one past day with a score and at least one random board
   expect(progress.rounds).toBe(6)
-  expect(countRound(progress, "2026-12-24").progress.rounds).toBe(6)
-  expect(countRound(progress, "random-1").unlocked.map(({ id }) => id)).toContain(first.id)
+  expect(countRound(progress, "2026-12-24").rounds).toBe(6)
+  expect(unlockedNews(countRound(progress, "random-1")).map(({ id }) => id)).toContain(first.id)
+
+  // The clock ran out while the page was closed, so the results never came. The other round still runs.
+  const now = Date.parse("2026-12-25T12:00:00Z")
+  const left = { ...round("2026-12-03", "past"), finished: false, endsAt: now - 1000 }
+  const running = { ...round("2026-12-04", "past"), finished: false, endsAt: now + 60_000 }
+  expect(earlierProgress([left, running], NO_DAILY_STATS, NO_SCORE_RECORD, now).rounds).toBe(1)
 })
 
 it("the progress is noted when the game opens, so a new round is not taken for an earlier one", () => {
@@ -123,6 +142,23 @@ it("the results say how many rounds are left, then offer the theme that was unlo
   expect(store.getState().game.theme).toBe(first.id)
   expect(loadTheme()).toBe(first.id)
   expect(findButton("In use")?.disabled).toBe(true)
+})
+
+it("news that waits behind the leaderboard question is told when the results are opened again", async () => {
+  for (let index = 0; index < first.rounds - 1; index++) saveThemeRound(`random-${index}`)
+  const hourly = "2026-12-25-14"
+  const news = `New theme unlocked: ${first.name}`
+
+  // The player closes the page at the question: the round counts, but nobody saw the news
+  await showResults(hourly, 40, makeStore(), "hourly")
+  unmountAll()
+  expect(loadThemeProgress()).toMatchObject({ rounds: first.rounds, toldRounds: 0 })
+
+  const store = makeStore()
+  store.dispatch(restoreRound({ ...round(hourly, "hourly", 40), foundWords: ["cat"] }))
+  await showResults(hourly, 40, store, "hourly")
+  expect(pageText()).toContain(news)
+  expect(loadThemeProgress().toldRounds).toBe(first.rounds)
 })
 
 it("the picker shows locked themes with what they take, and only unlocked ones can be chosen", async () => {

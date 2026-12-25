@@ -10,6 +10,8 @@ const boardOf = (seed: number): Island[] => {
 
 it("no two islands of a board are of the same kind", () => {
   expect(ISLAND_KINDS.length).toBeGreaterThanOrEqual(MIN_ISLANDS + ISLAND_COUNT_VARIANCE - 1)
+  // Every odd step visits all kinds only when their number is a power of two
+  expect(Number.isInteger(Math.log2(ISLAND_KINDS.length))).toBe(true)
   for (let seed = 1; seed <= 200; seed++) {
     const islands = boardOf(seed)
     expect(new Set(kindsOf(islands).values()).size).toBe(islands.length)

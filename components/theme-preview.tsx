@@ -6,11 +6,14 @@ import type { GameTheme } from "@/lib/services/themes"
 import { BoardPainter } from "./board-painter"
 import { BOARD_THEMES } from "./board-themes"
 
+/** In board units. */
+const PREVIEW_ISLAND_SIZE = 125
+
 const island = (id: string, x: number, y: number): Island => ({
   id,
   letter: "",
   position: { x, y },
-  size: 125,
+  size: PREVIEW_ISLAND_SIZE,
   connections: [],
 })
 /** Three big islands, which still show their shapes at this size. */
