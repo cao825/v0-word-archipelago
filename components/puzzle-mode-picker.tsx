@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useState, type CSSProperties } from "react"
 import { Check, Flame } from "lucide-react"
 import type { ClockMode, PuzzleMode } from "@/lib/utils/puzzleClock"
 import { currentPuzzleId, msUntilNextPuzzle } from "@/lib/utils/puzzleClock"
@@ -61,11 +61,10 @@ const playNext = ({ daily, hourly }: PuzzleStatus): string =>
  * the viewport (a 390px phone, whatever its fallback font): each character is counted at 0.5em, wider
  * than Arial's measured average, and each done state adds a one-em Check icon with its margin.
  */
-function fitFontSize({ daily, hourly }: PuzzleStatus): string {
+function lineWidthEm({ daily, hourly }: PuzzleStatus): string {
   const length = `Daily: ${daily.text} · Hourly: ${hourly.text} · Play next: ${playNext({ daily, hourly })}`.length
   const icons = [daily, hourly].filter((state) => state.kind === "done").length
-  const widthEm = length * 0.5 + icons * 1.2
-  return `min(0.75rem, calc((100vw - 1.5rem) / ${widthEm}))`
+  return String(length * 0.5 + icons * 1.2)
 }
 
 function StateText({ state }: { state: PuzzleState }) {
@@ -137,8 +136,8 @@ export default function PuzzleModePicker({ mode, onChange, onShowPastDays, onDea
       {status && (
         <p
           data-testid="puzzle-status"
-          className="whitespace-nowrap text-center text-xs text-sky-100"
-          style={{ fontSize: fitFontSize(status) }}
+          className="whitespace-nowrap text-center text-xs text-sky-100 [font-size:min(0.75rem,calc((100vw_-_1.5rem)_/_var(--status-em)))]!"
+          style={{ "--status-em": lineWidthEm(status) } as CSSProperties}
         >
           Daily: <StateText state={status.daily} /> · Hourly: <StateText state={status.hourly} /> · Play next:{" "}
           {playNext(status)}

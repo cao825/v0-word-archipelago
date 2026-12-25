@@ -72,5 +72,14 @@ describe("the first screen's puzzle status", () => {
 
     expect(line.endsWith("Play next: a past day or Random")).toBe(true)
     expect(buttonTexts()).toEqual(["Hourly", "Daily", "Past Days", "Random"])
+
+    // One line on a 390px phone: the type shrinks until the widest line (both done, with icons) fits
+    const status = document.querySelector<HTMLElement>("[data-testid='puzzle-status']")!
+    const widthEm = Number(status.style.getPropertyValue("--status-em"))
+    const fontPx = Math.min(12, (390 - 24) / widthEm)
+    const arialEmPerCharacter = 0.45
+    expect(status.className).toContain("var(--status-em)")
+    expect(line.length * arialEmPerCharacter * fontPx).toBeLessThanOrEqual(390 - 24)
+    expect(status.className).toContain("whitespace-nowrap")
   })
 })
