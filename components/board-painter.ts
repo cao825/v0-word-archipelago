@@ -1,6 +1,6 @@
 import type { Island } from "@/lib/slices/gameSlice"
 import type { Point } from "@/lib/utils/linkGeometry"
-import { BOARD_SIZE } from "@/lib/constants"
+import { BOARD_SIZE, BONUS_WORD_MIN_LENGTH } from "@/lib/constants"
 import type { BoardPalette } from "./board-palettes"
 
 /** Everything on the board that changes only when the player does something. */
@@ -37,9 +37,22 @@ const RIPPLE_STAGGER_MS = 50
 const RIPPLE_GROWTH = 0.8
 const RIPPLE_MS = 450
 const TRAIL_MS = 650
+const TRAIL_WIDTH = 9
+
+/** How big the light of a scored word is: a longer word rings out further, and a long word rings twice. */
+export function scoredBurst(letters: number): { ringScale: number; growth: number; waves: number; trailWidth: number } {
+  const extra = Math.min(Math.max(letters - 3, 0), 5)
+  return {
+    ringScale: 1.2 + 0.1 * extra,
+    growth: RIPPLE_GROWTH + 0.15 * extra,
+    waves: letters >= BONUS_WORD_MIN_LENGTH ? 2 : 1,
+    trailWidth: TRAIL_WIDTH + 2 * extra,
+  }
+}
 
 interface Ripple extends Point {
   size: number
+  growth: number
   color: string
   start: number
 }
@@ -47,6 +60,7 @@ interface Trail {
   points: Point[]
   color: string
   start: number
+  width: number
 }
 
 const clock = () => performance.now()
@@ -139,7 +153,7 @@ export class BoardPainter {
   }
 
   ripple({ position, size }: Island): void {
-    if (this.moving) this.ripples.push({ ...position, size, color: PATH_COLOR, start: clock() })
+    if (this.moving) this.ripples.push({ ...position, size, growth: RIPPLE_GROWTH, color: PATH_COLOR, start: clock() })
   }
 
   /** Lights up the way of a word that was just scored or refused. */
@@ -147,11 +161,24 @@ export class BoardPainter {
     if (!this.moving) return
     const start = clock()
     const color = good ? GOOD_COLOR : BAD_COLOR
-    this.trails.push({ points: path.map(({ position }) => position), color, start })
-    if (good) {
-      path.forEach(({ position, size }, index) =>
-        this.ripples.push({ ...position, size: size * 1.2, color, start: start + index * RIPPLE_STAGGER_MS }),
-      )
+    const burst = good ? scoredBurst(path.length) : null
+    const width = burst?.trailWidth ?? TRAIL_WIDTH
+    this.trails.push({ points: path.map(({ position }) => position), color, start, width })
+    if (burst) {
+      const growth = burst.growth
+      for (let wave = 0; wave < burst.waves; wave++) {
+        // The second wave starts once the first has half run its course
+        const delay = wave * (path.length * RIPPLE_STAGGER_MS + RIPPLE_MS / 2)
+        path.forEach(({ position, size }, index) =>
+          this.ripples.push({
+            ...position,
+            size: size * burst.ringScale,
+            growth,
+            color,
+            start: start + delay + index * RIPPLE_STAGGER_MS,
+          }),
+        )
+      }
     }
   }
 
@@ -197,10 +224,10 @@ export class BoardPainter {
     if (this.trails.length === 0 && this.ripples.length === 0) return
 
     this.trails = this.trails.filter(({ start }) => now - start < TRAIL_MS)
-    for (const { points, color, start } of this.trails) {
+    for (const { points, color, start, width } of this.trails) {
       ctx.globalAlpha = 1 - (now - start) / TRAIL_MS
       ctx.strokeStyle = color
-      ctx.lineWidth = 9
+      ctx.lineWidth = width
       ctx.lineCap = "round"
       ctx.lineJoin = "round"
       ctx.beginPath()
@@ -209,14 +236,14 @@ export class BoardPainter {
     }
 
     this.ripples = this.ripples.filter(({ start }) => now - start < RIPPLE_MS)
-    for (const { x, y, size, color, start } of this.ripples) {
+    for (const { x, y, size, growth, color, start } of this.ripples) {
       const age = (now - start) / RIPPLE_MS
       if (age < 0) continue
       ctx.globalAlpha = 1 - age
       ctx.strokeStyle = color
       ctx.lineWidth = 5 * (1 - age) + 1
       ctx.beginPath()
-      ctx.arc(x, y, size * (1 + age * RIPPLE_GROWTH), 0, Math.PI * 2)
+      ctx.arc(x, y, size * (1 + age * growth), 0, Math.PI * 2)
       ctx.stroke()
     }
     ctx.globalAlpha = 1

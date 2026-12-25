@@ -281,6 +281,12 @@ export default function IslandMap({
     painterRef.current?.pointAt(gesture.at)
   }
 
+  /** Remember the whole word, including an island picked on release, before it is judged. */
+  const submitPath = (path: string[]) => {
+    pathRef.current = path.flatMap((id) => islands.find((island) => island.id === id) ?? [])
+    onSubmitWord(path)
+  }
+
   /** Letting go sends the word. Going back until it is too short to be one takes it back. */
   const finishSwipe = (gesture: Gesture) => {
     // A swipe that stops on an island's shore means that island
@@ -292,7 +298,7 @@ export default function IslandMap({
       dispatch(resetSelection())
       return
     }
-    onSubmitWord(path)
+    submitPath(path)
   }
 
   const handlePointerUp = (event: React.PointerEvent<HTMLCanvasElement>) => {
@@ -312,7 +318,7 @@ export default function IslandMap({
     lastTapRef.current = over ? { id: over, at: now } : null
     if (!waiting) return
     if (waiting === path.at(-1)) {
-      if (isDoubleTap) onSubmitWord(path)
+      if (isDoubleTap) submitPath(path)
       return
     }
     pick(waiting)
