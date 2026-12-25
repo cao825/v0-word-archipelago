@@ -1,5 +1,5 @@
 import { BoardPainter } from "../components/board-painter"
-import { BOARD_PALETTES } from "../components/board-palettes"
+import { BOARD_THEMES, type BoardTheme } from "../components/board-themes"
 import { coastOf } from "../components/island-art"
 import { nextPicks } from "../lib/services/boardNavigation"
 import type { Island } from "../lib/slices/gameSlice"
@@ -11,7 +11,7 @@ const boardOf = (seed: number): Island[] => {
 }
 
 /** Draws a board and tells what was drawn on the layer that holds the islands. */
-function paint(islands: Island[], selectedIslands: string[], refusedIsland: string | null = null) {
+function paint(islands: Island[], selectedIslands: string[], refusedIsland: string | null, theme: BoardTheme) {
   const getContext = vi.mocked(HTMLCanvasElement.prototype.getContext)
   const painter = BoardPainter.create(document.createElement("canvas"))!
   // The second canvas is the layer
@@ -24,7 +24,7 @@ function paint(islands: Island[], selectedIslands: string[], refusedIsland: stri
     selectedIslands,
     nextIslands: new Set(nextPicks(islands, selectedIslands)),
     refusedIsland,
-    palette: BOARD_PALETTES.tropical,
+    theme,
   })
   return { land, lines }
 }
@@ -42,25 +42,25 @@ it("an island keeps its coast when its letter appears or it moves", () => {
   }
 })
 
-it("no island has a halo, and only a picked, a possible next or a refused island has a line around it", () => {
+it.each(Object.entries(BOARD_THEMES))("no island has a halo, and only a picked, a possible next or a refused island has a line around it: %s", (_, theme) => {
   const islands = boardOf(7)
   const linesIn = (lines: string[], color: string) => lines.filter((line) => line === color).length
 
-  const atRest = paint(islands, [])
+  const atRest = paint(islands, [], null, theme)
   expect(atRest.land.createRadialGradient).not.toHaveBeenCalled()
   expect(atRest.land.shadowBlur ?? 0).toBe(0)
   expect(linesIn(atRest.lines, "#fcd34d")).toBe(0)
   expect(linesIn(atRest.lines, "rgba(255, 255, 255, 0.95)")).toBe(0)
   expect(linesIn(atRest.lines, "#ef4444")).toBe(0)
 
-  const picked = paint(islands, [islands[0].id])
+  const picked = paint(islands, [islands[0].id], null, theme)
   expect(picked.land.createRadialGradient).not.toHaveBeenCalled()
   expect(linesIn(picked.lines, "#fcd34d")).toBe(1)
   expect(linesIn(picked.lines, "rgba(255, 255, 255, 0.95)")).toBe(islands[0].connections.length)
   expect(linesIn(picked.lines, "#ef4444")).toBe(0)
 
   const unlinked = islands.find(({ id }) => id !== islands[0].id && !islands[0].connections.includes(id))!
-  const refused = paint(islands, [islands[0].id], unlinked.id)
+  const refused = paint(islands, [islands[0].id], unlinked.id, theme)
   expect(refused.land.createRadialGradient).not.toHaveBeenCalled()
   expect(linesIn(refused.lines, "#ef4444")).toBe(1)
   expect(linesIn(refused.lines, "#fcd34d")).toBe(1)

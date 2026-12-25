@@ -8,17 +8,17 @@ import { useReducedMotion } from "@/lib/hooks/use-reduced-motion"
 import { BOARD_SIZE, MIN_WORD_LENGTH } from "@/lib/constants"
 import { nextPicks } from "@/lib/services/boardNavigation"
 import { canStepTo, islandAt, islandsAlong, swipeTo, type Crossing } from "@/lib/services/swipe"
+import type { GameTheme } from "@/lib/services/themes"
 import type { Point } from "@/lib/utils/linkGeometry"
 import {
   clearInvalidIslandSelection,
   resetInvalidSubmission,
   resetSelection,
   selectIsland,
-  type GameTheme,
   type Island,
 } from "@/lib/slices/gameSlice"
 import { BoardPainter } from "./board-painter"
-import { BOARD_PALETTES } from "./board-palettes"
+import { BOARD_THEMES } from "./board-themes"
 
 interface IslandMapProps {
   islands: Island[]
@@ -144,7 +144,7 @@ export default function IslandMap({
       selectedIslands,
       nextIslands,
       refusedIsland,
-      palette: BOARD_PALETTES[theme],
+      theme: BOARD_THEMES[theme],
     })
   }, [islands, selectedIslands, nextIslands, refusedIsland, theme])
 

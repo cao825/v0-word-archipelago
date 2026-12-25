@@ -1,8 +1,8 @@
 import type { Island } from "@/lib/slices/gameSlice"
 import type { Point } from "@/lib/utils/linkGeometry"
 import { BOARD_SIZE, BONUS_WORD_MIN_LENGTH } from "@/lib/constants"
-import type { BoardPalette } from "./board-palettes"
-import { drawIsland, traceCoast } from "./island-art"
+import type { BoardTheme } from "./board-themes"
+import type { BoardIslands, IslandArt } from "./island-art"
 
 /** Everything on the board that changes only when the player does something. */
 export interface BoardScene {
@@ -12,7 +12,7 @@ export interface BoardScene {
   nextIslands: ReadonlySet<string>
   /** The island that was just refused. */
   refusedIsland: string | null
-  palette: BoardPalette
+  theme: BoardTheme
 }
 
 /** The line around an island follows its coast. Only an island that matters right now has one. */
@@ -20,17 +20,14 @@ const MARK_MARGIN = 5
 const MARK_WIDTH = 3.5
 const NEXT_MARK_COLOR = "rgba(255, 255, 255, 0.95)"
 const REFUSED_MARK_COLOR = "#ef4444"
-/** Shares of the island's size. */
-const LETTER_SCALE = 0.86
-const LETTER_EDGE = 0.13
-const BADGE_OFFSET = { x: 0.72, y: -0.62 }
 /** Badges are the same on every island, in board units. */
 const BADGE_RADIUS = 14
 const BADGE_FONT_SIZE = 16
 const NEXT_LINK_COLOR = "rgba(255, 255, 255, 0.85)"
 const LINK_COLOR = "rgba(255, 255, 255, 0.35)"
 const PATH_COLOR = "#fcd34d"
-const LETTER_EDGE_COLOR = "rgba(5, 46, 22, 0.75)"
+const LETTER_COLOR = "#ffffff"
+const PICKED_LETTER_COLOR = "#3b1d04"
 const GOOD_COLOR = "#a7f3d0"
 const BAD_COLOR = "#fca5a5"
 
@@ -42,6 +39,10 @@ const SEA_FRAME_MS = 45
 const WAVE_GAP = 40
 const WAVE_HEIGHT = 4
 const WAVE_LENGTH = 190
+const WAVE_WIDTH = 1.5
+/** Board units per second, and how far each wave starts ahead of the one above it. */
+const WAVE_DRIFT = 9
+const WAVE_ROW_SHIFT = 1.7
 const PATH_WIDTH = 7
 /** The rings of a scored word start one after the other. */
 const RIPPLE_STAGGER_MS = 50
@@ -127,7 +128,7 @@ export class BoardPainter {
   }
 
   show(scene: BoardScene): void {
-    if (scene.palette !== this.scene?.palette) this.sea = seaGradient(this.context, scene.palette)
+    if (scene.theme !== this.scene?.theme) this.sea = seaGradient(this.context, scene.theme)
     this.scene = scene
     this.redraw()
   }
@@ -203,7 +204,7 @@ export class BoardPainter {
     const now = this.moving ? clock() : 0
     const scale = this.pixels / BOARD_SIZE
     ctx.setTransform(scale, 0, 0, scale, 0, 0)
-    drawSea(ctx, this.sea!, scene.palette.glint, now / 1000)
+    drawSea(ctx, this.sea!, scene.theme.glint, now / 1000)
     ctx.drawImage(this.layer, 0, 0, BOARD_SIZE, BOARD_SIZE)
     this.drawFinger(ctx, scene)
     this.drawMarks(ctx, now)
@@ -262,17 +263,21 @@ export class BoardPainter {
     ctx.setTransform(scale, 0, 0, scale, 0, 0)
     ctx.clearRect(0, 0, BOARD_SIZE, BOARD_SIZE)
 
+    const art = scene.theme.islands
+    const islands = art.forBoard(scene.islands)
+    islands.drawWater?.(ctx)
     drawLinks(ctx, scene)
-    for (const island of scene.islands) drawMark(ctx, island, scene)
-    for (const island of scene.islands) {
-      const isPicked = scene.selectedIslands.includes(island.id)
-      drawIsland(ctx, island, scene.palette, isPicked)
-      drawLetter(ctx, island, this.font, isPicked)
+    for (const island of scene.islands) drawMark(ctx, island, islands, scene)
+    // The islands in front cover the ones behind them, but no island covers a letter
+    const backToFront = [...scene.islands].sort((a, b) => a.position.y - b.position.y)
+    for (const island of backToFront) islands.draw(ctx, island, scene.selectedIslands.includes(island.id))
+    for (const island of backToFront) {
+      drawLetter(ctx, island, art.letter, this.font, scene.selectedIslands.includes(island.id))
     }
   }
 }
 
-function seaGradient(ctx: CanvasRenderingContext2D, { sea }: BoardPalette): CanvasGradient {
+function seaGradient(ctx: CanvasRenderingContext2D, { sea }: BoardTheme): CanvasGradient {
   const middle = BOARD_SIZE / 2
   const gradient = ctx.createRadialGradient(middle, middle * 0.8, 0, middle, middle, BOARD_SIZE * 0.72)
   sea.forEach((color, index) => gradient.addColorStop(index / (sea.length - 1), color))
@@ -284,10 +289,10 @@ function drawSea(ctx: CanvasRenderingContext2D, water: CanvasGradient, glint: st
   ctx.fillRect(0, 0, BOARD_SIZE, BOARD_SIZE)
 
   ctx.strokeStyle = glint
-  ctx.lineWidth = 1.5
+  ctx.lineWidth = WAVE_WIDTH
   for (let y = WAVE_GAP / 2; y < BOARD_SIZE; y += WAVE_GAP) {
     // Each wave is a row of half circles, up and down, that drifts to the side
-    const start = -WAVE_LENGTH + ((seconds * 9 + y * 1.7) % WAVE_LENGTH)
+    const start = -WAVE_LENGTH + ((seconds * WAVE_DRIFT + y * WAVE_ROW_SHIFT) % WAVE_LENGTH)
     ctx.beginPath()
     ctx.moveTo(start, y)
     for (let x = start; x < BOARD_SIZE; x += WAVE_LENGTH) {
@@ -354,20 +359,26 @@ function drawLinks(ctx: CanvasRenderingContext2D, { islands, selectedIslands, ne
 }
 
 /** A line along the coast of an island that was refused, can come next or is part of the word. */
-function drawMark(ctx: CanvasRenderingContext2D, island: Island, scene: BoardScene): void {
+function drawMark(ctx: CanvasRenderingContext2D, island: Island, islands: BoardIslands, scene: BoardScene): void {
   const color =
     (scene.refusedIsland === island.id && REFUSED_MARK_COLOR) ||
     (scene.nextIslands.has(island.id) && NEXT_MARK_COLOR) ||
     (scene.selectedIslands.includes(island.id) && PATH_COLOR)
   if (!color) return
-  traceCoast(ctx, island, 1, MARK_MARGIN)
+  islands.traceMark(ctx, island, MARK_MARGIN)
   ctx.strokeStyle = color
   ctx.lineWidth = MARK_WIDTH
   ctx.lineJoin = "round"
   ctx.stroke()
 }
 
-function drawLetter(ctx: CanvasRenderingContext2D, island: Island, font: string, isPicked: boolean): void {
+function drawLetter(
+  ctx: CanvasRenderingContext2D,
+  island: Island,
+  style: IslandArt["letter"],
+  font: string,
+  isPicked: boolean,
+): void {
   if (!island.letter) return
   const {
     position: { x, y },
@@ -377,20 +388,20 @@ function drawLetter(ctx: CanvasRenderingContext2D, island: Island, font: string,
 
   ctx.textAlign = "center"
   ctx.textBaseline = "middle"
-  ctx.font = `800 ${Math.round(size * LETTER_SCALE)}px ${font}`
+  ctx.font = `800 ${Math.round(size * style.scale)}px ${font}`
   // Capitals sit above the middle of their line
-  const textY = y + size * 0.05
+  const textY = y + size * (style.drop + 0.05)
   if (!isPicked) {
-    ctx.strokeStyle = LETTER_EDGE_COLOR
-    ctx.lineWidth = size * LETTER_EDGE
+    ctx.strokeStyle = style.edgeColor
+    ctx.lineWidth = size * style.edge
     ctx.lineJoin = "round"
     ctx.strokeText(island.letter, x, textY)
   }
-  ctx.fillStyle = isPicked ? "#3b1d04" : "#ffffff"
+  ctx.fillStyle = isPicked ? PICKED_LETTER_COLOR : LETTER_COLOR
   ctx.fillText(island.letter, x, textY)
 
   if (multiplier > 1) {
-    const badge = { x: x + size * BADGE_OFFSET.x, y: y + size * BADGE_OFFSET.y }
+    const badge = { x: x + size * style.badge.x, y: y + size * style.badge.y }
     ctx.beginPath()
     ctx.arc(badge.x, badge.y, BADGE_RADIUS, 0, Math.PI * 2)
     ctx.fillStyle = multiplier === 3 ? "#b91c1c" : "#c2410c"

@@ -5,7 +5,7 @@ import { motion, AnimatePresence } from "framer-motion"
 import { Settings, Target, BookOpen, Share2, RotateCcw, Clock, Zap } from "lucide-react"
 import { useSelector } from "react-redux"
 import type { RootState } from "@/lib/store"
-import type { GameTheme } from "@/lib/slices/gameSlice"
+import type { GameTheme } from "@/lib/services/themes"
 
 interface CompactTopBarProps {
   score: number
@@ -108,6 +108,7 @@ export default function CompactTopBar({
   const getThemeColors = () => {
     switch (theme) {
       case "tropical":
+      case "landmarks":
         return {
           bg: "from-teal-500/10 to-emerald-500/10",
           progress: "bg-gradient-to-r from-teal-400 to-emerald-400",
