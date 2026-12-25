@@ -43,14 +43,19 @@ and leave a goal alone once it is reached. If every goal here is reached, plan n
 ## How the board looks
 
 The owner turned down the redraw of pull request 232 on 2026-12-25: every island looked the same, and all of them glowed.
+The owner then asked for a basic look close to the first one, and for other looks as themes that players unlock by playing.
 A task that changes the board keeps to this, and its pictures are looked at on a phone.
 
-- **Every island is a place of its own.** Coast, colours and landmark differ, and no two islands of a board are of the same
-  kind (`components/island-art.ts`). A new kind must be easy to tell from the others at the size of a thumbnail.
-- **No glow.** No halo, blur or soft light around an island. Shapes are flat, with clear edges.
+- **The basic look is the default.** Green islands with uneven shores, a rim of sand and small palms, on a calm sea with
+  long waves (`components/island-art.ts`). Every island of a board has a coast of its own.
+- **No glow in the basic look.** No halo, blur or soft light around an island. Shapes are flat, with clear edges.
 - **A mark means something.** Only an island that is picked, can come next or was refused has a line around it. The rings
   of a scored word are thin and short, and the letters stay readable under them.
-- **The letter comes first.** It is the clearest thing on its island, and a landmark never covers it.
+- **The letter comes first.** It is the clearest thing on its island, and nothing covers it.
+- **Other looks are themes.** Islands with landmarks, neon, and seasons and holidays are themes to unlock, never the
+  default. A theme changes only the look: letters, links, goals and scores stay the same, and every theme is as easy to
+  read as the basic one. What is unlocked and which theme is chosen are saved on the device only. A Claude Code session
+  builds these themes by hand; do not plan tasks for them.
 
 ## Always true
 

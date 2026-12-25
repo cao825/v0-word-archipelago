@@ -3,37 +3,63 @@ import type { GameTheme } from "@/lib/slices/gameSlice"
 export interface BoardPalette {
   /** The sea from the middle of the board to its edge. */
   sea: [string, string, string]
-  /** The shallow water along the coasts. */
-  shallow: string
-  /** The light on the waves. */
+  /** The lines of the waves. */
   glint: string
-  /** The colour that the weather gives to the land. */
-  light: string
+  sand: [string, string]
+  /** The shaded side of the land. */
+  side: string
+  /** Each island takes one of these, lit side first. */
+  grass: [string, string][]
+  frond: string
 }
 
 export const BOARD_PALETTES: Record<GameTheme, BoardPalette> = {
   tropical: {
-    sea: ["#1789a8", "#107594", "#0b5876"],
-    shallow: "rgba(140, 226, 226, 0.26)",
-    glint: "rgba(224, 252, 255, 0.4)",
-    light: "rgba(255, 255, 255, 0)",
+    sea: ["#0b8aa9", "#0c7391", "#105a72"],
+    glint: "rgba(224, 252, 255, 0.16)",
+    sand: ["#fdeaa8", "#f2b632"],
+    side: "#9a5b12",
+    grass: [
+      ["#86c71c", "#4d7c0f"],
+      ["#25bd5b", "#15803d"],
+      ["#179a48", "#14532d"],
+    ],
+    frond: "#2f9e44",
   },
   sunset: {
     sea: ["#b5626b", "#7a4470", "#2f2a56"],
-    shallow: "rgba(255, 205, 150, 0.22)",
-    glint: "rgba(255, 226, 190, 0.45)",
-    light: "rgba(255, 110, 60, 0.16)",
+    glint: "rgba(255, 226, 190, 0.16)",
+    sand: ["#ffe6c2", "#e79f62"],
+    side: "#7d3f2c",
+    grass: [
+      ["#8fae3c", "#4a6b22"],
+      ["#6d9a4b", "#33612f"],
+      ["#7f9a3a", "#41581f"],
+    ],
+    frond: "#5b7f2b",
   },
   stormy: {
     sea: ["#42648f", "#294467", "#121d33"],
-    shallow: "rgba(164, 196, 224, 0.2)",
-    glint: "rgba(214, 228, 242, 0.4)",
-    light: "rgba(24, 40, 78, 0.24)",
+    glint: "rgba(214, 228, 242, 0.16)",
+    sand: ["#e4dcc4", "#ab9d78"],
+    side: "#4f4a3c",
+    grass: [
+      ["#5f8d4a", "#30522b"],
+      ["#4b7d58", "#254a35"],
+      ["#54804a", "#2b4a28"],
+    ],
+    frond: "#3f6b39",
   },
   volcanic: {
     sea: ["#7a2a20", "#541a1b", "#22090d"],
-    shallow: "rgba(255, 140, 60, 0.24)",
-    glint: "rgba(255, 190, 120, 0.45)",
-    light: "rgba(96, 18, 10, 0.22)",
+    glint: "rgba(255, 190, 120, 0.16)",
+    sand: ["#8d8580", "#4b4542"],
+    side: "#1f1a1a",
+    grass: [
+      ["#6f8f3e", "#37501f"],
+      ["#5b7f45", "#2c4a26"],
+      ["#667f36", "#33471b"],
+    ],
+    frond: "#527a2c",
   },
 }

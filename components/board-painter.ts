@@ -2,7 +2,7 @@ import type { Island } from "@/lib/slices/gameSlice"
 import type { Point } from "@/lib/utils/linkGeometry"
 import { BOARD_SIZE, BONUS_WORD_MIN_LENGTH } from "@/lib/constants"
 import type { BoardPalette } from "./board-palettes"
-import { drawIsland, kindsOf, noise, traceCoast, type IslandKind } from "./island-art"
+import { drawIsland, traceCoast } from "./island-art"
 
 /** Everything on the board that changes only when the player does something. */
 export interface BoardScene {
@@ -15,27 +15,22 @@ export interface BoardScene {
   palette: BoardPalette
 }
 
-/** The marks around an island follow its coast. Only an island that matters right now has one. */
-const MARK_REACH = 1.13
-const MARK_WIDTH = 4
+/** The line around an island follows its coast. Only an island that matters right now has one. */
+const MARK_MARGIN = 5
+const MARK_WIDTH = 3.5
 const NEXT_MARK_COLOR = "rgba(255, 255, 255, 0.95)"
 const REFUSED_MARK_COLOR = "#ef4444"
-const SHALLOWS_REACH = 1.24
-/** The letter stands on the front of its island, so that the landmark behind it stays in view. */
-const LETTER_DROP = 0.24
-/** These are shares of the island's size too. */
-const MARK_DROP = 0.07
-const LETTER_SCALE = 0.92
-const LETTER_EDGE = 0.2
-const PICKED_DISC = 0.54
-const BADGE_OFFSET = { x: 0.78, y: 0.42 }
+/** Shares of the island's size. */
+const LETTER_SCALE = 0.86
+const LETTER_EDGE = 0.13
+const BADGE_OFFSET = { x: 0.72, y: -0.62 }
 /** Badges are the same on every island, in board units. */
 const BADGE_RADIUS = 14
 const BADGE_FONT_SIZE = 16
 const NEXT_LINK_COLOR = "rgba(255, 255, 255, 0.85)"
-const LINK_COLOR = "rgba(255, 255, 255, 0.45)"
+const LINK_COLOR = "rgba(255, 255, 255, 0.35)"
 const PATH_COLOR = "#fcd34d"
-const LETTER_EDGE_COLOR = "#14202b"
+const LETTER_EDGE_COLOR = "rgba(5, 46, 22, 0.75)"
 const GOOD_COLOR = "#a7f3d0"
 const BAD_COLOR = "#fca5a5"
 
@@ -43,9 +38,10 @@ const BAD_COLOR = "#fca5a5"
 const MAX_CANVAS_PIXELS = 1600
 /** The sea moves slowly, so it needs fewer frames than a finger or a ripple. */
 const SEA_FRAME_MS = 45
-/** Short lines of light on the sea. */
-const CREST_COUNT = 34
-const FAINTEST_CREST = 0.08
+/** Long, quiet waves across the board, in board units. */
+const WAVE_GAP = 40
+const WAVE_HEIGHT = 4
+const WAVE_LENGTH = 190
 const PATH_WIDTH = 7
 /** The rings of a scored word start one after the other. */
 const RIPPLE_STAGGER_MS = 50
@@ -266,24 +262,13 @@ export class BoardPainter {
     ctx.setTransform(scale, 0, 0, scale, 0, 0)
     ctx.clearRect(0, 0, BOARD_SIZE, BOARD_SIZE)
 
-    const kinds = kindsOf(scene.islands)
-    // The islands in front cover the ones behind them
-    const backToFront = [...scene.islands].sort((a, b) => a.position.y - b.position.y)
-    for (const island of backToFront) drawIsland(ctx, island, kinds.get(island.id)!)
-
-    // The weather colours the land and nothing else, so the land comes first
-    ctx.globalCompositeOperation = "source-atop"
-    ctx.fillStyle = scene.palette.light
-    ctx.fillRect(0, 0, BOARD_SIZE, BOARD_SIZE)
-
-    // Each of these goes under everything that is there already
-    ctx.globalCompositeOperation = "destination-over"
-    for (const island of scene.islands) drawMark(ctx, island, kinds.get(island.id)!, scene)
     drawLinks(ctx, scene)
-    drawShallows(ctx, scene, kinds)
-    ctx.globalCompositeOperation = "source-over"
-
-    for (const island of backToFront) drawLetter(ctx, island, this.font, scene.selectedIslands.includes(island.id))
+    for (const island of scene.islands) drawMark(ctx, island, scene)
+    for (const island of scene.islands) {
+      const isPicked = scene.selectedIslands.includes(island.id)
+      drawIsland(ctx, island, scene.palette, isPicked)
+      drawLetter(ctx, island, this.font, isPicked)
+    }
   }
 }
 
@@ -298,40 +283,21 @@ function drawSea(ctx: CanvasRenderingContext2D, water: CanvasGradient, glint: st
   ctx.fillStyle = water
   ctx.fillRect(0, 0, BOARD_SIZE, BOARD_SIZE)
 
-  // Short crests that drift, and fade in and out
   ctx.strokeStyle = glint
-  ctx.lineWidth = 2
-  ctx.lineCap = "round"
-  for (let index = 0; index < CREST_COUNT; index++) {
-    const phase = noise(index + 1) * Math.PI * 2
-    const light = 0.5 + 0.5 * Math.sin(seconds * 0.7 + phase)
-    if (light < FAINTEST_CREST) continue
-    const length = 12 + noise(index + 40) * 16
-    const x = ((noise(index + 80) * BOARD_SIZE + seconds * (4 + noise(index) * 5)) % (BOARD_SIZE + 60)) - 30
-    const y = noise(index + 120) * BOARD_SIZE + Math.sin(seconds * 0.9 + phase) * 3
-    ctx.globalAlpha = light
+  ctx.lineWidth = 1.5
+  for (let y = WAVE_GAP / 2; y < BOARD_SIZE; y += WAVE_GAP) {
+    // Each wave is a row of half circles, up and down, that drifts to the side
+    const start = -WAVE_LENGTH + ((seconds * 9 + y * 1.7) % WAVE_LENGTH)
     ctx.beginPath()
-    ctx.moveTo(x - length, y)
-    ctx.quadraticCurveTo(x - length / 2, y - 5, x, y)
-    ctx.quadraticCurveTo(x + length / 2, y + 5, x + length, y)
+    ctx.moveTo(start, y)
+    for (let x = start; x < BOARD_SIZE; x += WAVE_LENGTH) {
+      ctx.quadraticCurveTo(x + WAVE_LENGTH / 4, y - WAVE_HEIGHT * 2, x + WAVE_LENGTH / 2, y)
+      ctx.quadraticCurveTo(x + (WAVE_LENGTH * 3) / 4, y + WAVE_HEIGHT * 2, x + WAVE_LENGTH, y)
+    }
     ctx.stroke()
   }
-  ctx.globalAlpha = 1
 }
 
-/** Shallow water along every coast: one flat colour, so that islands close together share it. */
-function drawShallows(
-  ctx: CanvasRenderingContext2D,
-  { islands, palette }: BoardScene,
-  kinds: ReadonlyMap<string, IslandKind>,
-): void {
-  ctx.beginPath()
-  for (const island of islands) traceCoast(ctx, island, kinds.get(island.id)!, SHALLOWS_REACH)
-  ctx.fillStyle = palette.shallow
-  ctx.fill()
-}
-
-/** Drawn from the top down: the word so far, then the other links under it. */
 function drawLinks(ctx: CanvasRenderingContext2D, { islands, selectedIslands, nextIslands }: BoardScene): void {
   const byId = new Map(islands.map((island) => [island.id, island]))
   const drawn = new Set<string>()
@@ -358,21 +324,6 @@ function drawLinks(ctx: CanvasRenderingContext2D, { islands, selectedIslands, ne
     }
   }
 
-  ctx.lineCap = "round"
-  for (const [width, color] of [
-    [PATH_WIDTH, PATH_COLOR],
-    [11, "rgba(120, 53, 15, 0.45)"],
-  ] as const) {
-    for (const [from, to] of picked) {
-      ctx.beginPath()
-      ctx.moveTo(from.position.x, from.position.y)
-      ctx.lineTo(to.position.x, to.position.y)
-      ctx.strokeStyle = color
-      ctx.lineWidth = width
-      ctx.stroke()
-    }
-  }
-
   ctx.lineCap = "butt"
   ctx.setLineDash([3, 3])
   for (const { from, to, isNext } of others) {
@@ -384,18 +335,32 @@ function drawLinks(ctx: CanvasRenderingContext2D, { islands, selectedIslands, ne
     ctx.stroke()
   }
   ctx.setLineDash([])
+
+  // The word so far lies over the other links
+  ctx.lineCap = "round"
+  for (const [width, color] of [
+    [11, "rgba(120, 53, 15, 0.45)"],
+    [PATH_WIDTH, PATH_COLOR],
+  ] as const) {
+    for (const [from, to] of picked) {
+      ctx.beginPath()
+      ctx.moveTo(from.position.x, from.position.y)
+      ctx.lineTo(to.position.x, to.position.y)
+      ctx.strokeStyle = color
+      ctx.lineWidth = width
+      ctx.stroke()
+    }
+  }
 }
 
 /** A line along the coast of an island that was refused, can come next or is part of the word. */
-function drawMark(ctx: CanvasRenderingContext2D, island: Island, kind: IslandKind, scene: BoardScene): void {
+function drawMark(ctx: CanvasRenderingContext2D, island: Island, scene: BoardScene): void {
   const color =
     (scene.refusedIsland === island.id && REFUSED_MARK_COLOR) ||
     (scene.nextIslands.has(island.id) && NEXT_MARK_COLOR) ||
     (scene.selectedIslands.includes(island.id) && PATH_COLOR)
   if (!color) return
-  ctx.beginPath()
-  // A little lower than the coast, to go round the cliff as well
-  traceCoast(ctx, island, kind, MARK_REACH, island.size * MARK_DROP)
+  traceCoast(ctx, island, 1, MARK_MARGIN)
   ctx.strokeStyle = color
   ctx.lineWidth = MARK_WIDTH
   ctx.lineJoin = "round"
@@ -404,16 +369,11 @@ function drawMark(ctx: CanvasRenderingContext2D, island: Island, kind: IslandKin
 
 function drawLetter(ctx: CanvasRenderingContext2D, island: Island, font: string, isPicked: boolean): void {
   if (!island.letter) return
-  const { position, size, multiplier = 1 } = island
-  const x = position.x
-  const y = position.y + size * LETTER_DROP
-
-  if (isPicked) {
-    ctx.beginPath()
-    ctx.arc(x, y, size * PICKED_DISC, 0, Math.PI * 2)
-    ctx.fillStyle = PATH_COLOR
-    ctx.fill()
-  }
+  const {
+    position: { x, y },
+    size,
+    multiplier = 1,
+  } = island
 
   ctx.textAlign = "center"
   ctx.textBaseline = "middle"

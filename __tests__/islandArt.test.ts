@@ -1,7 +1,6 @@
 import { BoardPainter } from "../components/board-painter"
 import { BOARD_PALETTES } from "../components/board-palettes"
-import { ISLAND_KINDS, kindsOf } from "../components/island-art"
-import { ISLAND_COUNT_VARIANCE, MIN_ISLANDS } from "../lib/constants"
+import { coastOf } from "../components/island-art"
 import { nextPicks } from "../lib/services/boardNavigation"
 import type { Island } from "../lib/slices/gameSlice"
 import { generateIslands } from "../lib/utils/islandGenerator"
@@ -30,27 +29,17 @@ function paint(islands: Island[], selectedIslands: string[]) {
   return { land, lines }
 }
 
-it("no two islands of a board are of the same kind", () => {
-  expect(ISLAND_KINDS.length).toBeGreaterThanOrEqual(MIN_ISLANDS + ISLAND_COUNT_VARIANCE - 1)
+it("every island of a board has a coast of its own", () => {
   for (let seed = 1; seed <= 200; seed++) {
     const islands = boardOf(seed)
-    expect(new Set(kindsOf(islands).values()).size).toBe(islands.length)
+    expect(new Set(islands.map((island) => JSON.stringify(coastOf(island)))).size).toBe(islands.length)
   }
 })
 
-it("every kind has its own coast, ground and landmark", () => {
-  for (const part of ["name", "ground", "landmark"] as const) {
-    expect(new Set(ISLAND_KINDS.map((kind) => kind[part])).size).toBe(ISLAND_KINDS.length)
+it("an island keeps its coast when its letter appears or it moves", () => {
+  for (const island of boardOf(7)) {
+    expect(coastOf({ ...island, letter: "", position: { x: 0, y: 0 } })).toEqual(coastOf(island))
   }
-  expect(new Set(ISLAND_KINDS.map(({ coast }) => coast.join())).size).toBe(ISLAND_KINDS.length)
-  // Half of the islands are turned round, which needs a spot right opposite each other one
-  expect(ISLAND_KINDS.filter(({ coast }) => coast.length % 2 !== 0)).toEqual([])
-})
-
-it("an island keeps its kind when its letter appears", () => {
-  const islands = boardOf(7)
-  const hidden = islands.map((island) => ({ ...island, letter: "" }))
-  expect(kindsOf(hidden)).toEqual(kindsOf(islands))
 })
 
 it("no island has a halo, and only islands that matter now have a line around them", () => {
