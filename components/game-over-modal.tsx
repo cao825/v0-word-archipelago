@@ -8,6 +8,7 @@ import ScoreSubmission from "./score-submission"
 import ShareResults from "./share-results"
 import DailyResult from "./daily-result"
 import MissedWords from "./missed-words"
+import WordRecord from "./word-record"
 import { useSelector, useDispatch } from "react-redux"
 import type { RootState } from "@/lib/store"
 import { resetGameAfterReview } from "@/lib/slices/gameSlice"
@@ -275,6 +276,7 @@ export default function GameOverModal({
                       </div>
                     )}
                   </div>
+                  <WordRecord foundWords={foundWords} />
                 </motion.div>
               )}
 
