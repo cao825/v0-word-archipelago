@@ -290,7 +290,7 @@ describe("spelling a word with taps", () => {
     await tap("s")
 
     expect(round.game()).toMatchObject({ selectedIslands: ["c"], message: "Islands must be connected!" })
-    expect(pageText()).toContain("No moves here")
+    expect(document.querySelector('[data-testid="word-line"]')!.textContent).toContain("Islands must be connected!")
   })
 })
 
