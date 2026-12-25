@@ -107,5 +107,5 @@ it("WORDISLES-T31 the saved games and the daily stats keep their entries and for
   expect(Object.keys(stats).sort()).toEqual(["bestScore", "lastPlayed", "longestStreak", "streak"])
   expect(stats.bestScore).toBe(40)
   const written = vi.mocked(window.localStorage.setItem).mock.calls.map(([key]) => key)
-  expect([...new Set(written)].sort()).toEqual(["wordArchipelago_daily", RECORD_KEY])
+  expect([...new Set(written)].sort()).toEqual(["wordArchipelago_daily", "wordArchipelago_themeProgress", RECORD_KEY])
 })

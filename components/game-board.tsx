@@ -12,16 +12,15 @@ import {
   restoreRound,
   resetGame,
   resetGameAfterReview,
-  setGameTheme,
   setPuzzleMode,
   openPastDay,
   openRandomPuzzle,
-  type GameTheme,
   resetInvalidSubmission,
 } from "@/lib/slices/gameSlice"
 import { useGameTimer } from "@/lib/hooks/use-game-timer"
 import { usePuzzleChecker } from "@/lib/hooks/use-puzzle-checker"
 import { useSavedRound } from "@/lib/hooks/use-saved-round"
+import { useChooseTheme, useSavedTheme } from "@/lib/hooks/use-theme"
 import { useViewport } from "@/lib/hooks/use-viewport"
 import { isOver, type SavedRound } from "@/lib/services/savedRound"
 import { hideLetters } from "@/lib/services/hiddenBoard"
@@ -232,6 +231,8 @@ export default function GameBoard() {
   }
 
   useSavedRound(handleOpenRound)
+  useSavedTheme()
+  const chooseTheme = useChooseTheme()
 
   // The notice belongs to the puzzle it was set for: when the next hour's board comes in, it goes.
   // Declared before the check below, so that it does not see the id that check has just recorded.
@@ -335,10 +336,6 @@ export default function GameBoard() {
   const handlePlayAnotherDay = () => {
     handleChooseAnother()
     setShowPastDays(true)
-  }
-
-  const handleSetGameTheme = (theme: GameTheme) => {
-    dispatch(setGameTheme(theme))
   }
 
   const handleToggleSettings = () => {
@@ -564,7 +561,7 @@ export default function GameBoard() {
               isOpen={showSettings}
               onClose={handleToggleSettings}
               currentTheme={theme}
-              onSetTheme={handleSetGameTheme}
+              onSetTheme={chooseTheme}
             />
           </Suspense>
         </Activity>

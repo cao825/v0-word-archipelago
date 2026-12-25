@@ -6,7 +6,7 @@ import { BoardPainter, scoredBurst } from "../components/board-painter"
 import GameBoard from "../components/game-board"
 import gameReducer, { gameSlice } from "../lib/slices/gameSlice"
 import { mount, unmountAll } from "./mount"
-import { BOARD_PALETTES } from "../components/board-palettes"
+import { BOARD_THEMES } from "../components/board-themes"
 import type { Island } from "../lib/slices/gameSlice"
 
 const line = (count: number): Island[] =>
@@ -31,7 +31,7 @@ function setup(moving = true) {
     selectedIslands: [],
     nextIslands: new Set(),
     refusedIsland: null,
-    palette: BOARD_PALETTES.tropical,
+    theme: BOARD_THEMES.tropical,
   })
   painter.setMoving(moving)
   return { painter, ctx }

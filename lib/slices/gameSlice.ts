@@ -5,6 +5,7 @@ import { generateObjectives, checkObjectives, type Objective } from "../utils/ob
 import { seedRandom } from "../utils/seedRandom"
 import { currentPuzzleId, isClockMode, isPlayedOnce, type ClockMode, type PuzzleMode } from "../utils/puzzleClock"
 import { isOver, secondsLeft, type SavedRound } from "../services/savedRound"
+import type { GameTheme } from "../services/themes"
 import {
   GAME_DURATION_SECONDS,
   MIN_WORD_LENGTH,
@@ -31,7 +32,6 @@ export interface Island {
 // Re-export the Objective type
 export type { Objective }
 
-export type GameTheme = "tropical" | "sunset" | "stormy" | "volcanic"
 
 export interface BestWord {
   word: string

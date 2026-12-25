@@ -52,10 +52,11 @@ A task that changes the board keeps to this, and its pictures are looked at on a
 - **A mark means something.** Only an island that is picked, can come next or was refused has a line around it. The rings
   of a scored word are thin and short, and the letters stay readable under them.
 - **The letter comes first.** It is the clearest thing on its island, and nothing covers it.
-- **Other looks are themes.** Islands with landmarks, neon, and seasons and holidays are themes to unlock, never the
-  default. A theme changes only the look: letters, links, goals and scores stay the same, and every theme is as easy to
-  read as the basic one. What is unlocked and which theme is chosen are saved on the device only. A Claude Code session
-  builds these themes by hand; do not plan tasks for them.
+- **Other looks are themes.** `lib/services/themes.ts` lists them, with the rounds that unlock each one, and
+  `components/board-themes.ts` says how each looks. Landmark islands, neon, and seasons and holidays are themes to unlock,
+  never the default. A theme changes only the look: letters, links, goals and scores stay the same, and every theme is as
+  easy to read as the basic one. What is unlocked and which theme is chosen are saved on the device only. A Claude Code
+  session builds these themes by hand; do not plan tasks for them.
 
 ## Always true
 

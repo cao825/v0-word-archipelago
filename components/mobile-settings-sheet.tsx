@@ -2,13 +2,13 @@
 
 import { useEffect, useRef, useState } from "react"
 import { motion, AnimatePresence } from "framer-motion"
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { X } from "lucide-react"
+import ThemePicker from "@/components/theme-picker"
 import { KEYBOARD_HELP } from "@/components/island-buttons"
 import { useDialogFocus } from "@/lib/hooks/use-dialog-focus"
-import type { GameTheme } from "@/lib/slices/gameSlice"
+import type { GameTheme } from "@/lib/services/themes"
 
 interface MobileSettingsSheetProps {
   isOpen: boolean
@@ -120,40 +120,7 @@ export default function MobileSettingsSheet({ isOpen, onClose, currentTheme, onS
               </div>
 
               <div className="space-y-6">
-                {/* Visual Theme */}
-                <div>
-                  <h3 className="text-sm font-medium text-sky-100 mb-3">Visual Theme</h3>
-                  <RadioGroup
-                    defaultValue={currentTheme}
-                    onValueChange={(value) => onSetTheme(value as GameTheme)}
-                    className="grid grid-cols-2 gap-4"
-                  >
-                    <div className="flex items-center space-x-2 bg-sky-700/50 p-3 rounded-lg">
-                      <RadioGroupItem value="tropical" id="mobile-theme-tropical" />
-                      <Label htmlFor="mobile-theme-tropical" className="text-white">
-                        Tropical
-                      </Label>
-                    </div>
-                    <div className="flex items-center space-x-2 bg-sky-700/50 p-3 rounded-lg">
-                      <RadioGroupItem value="sunset" id="mobile-theme-sunset" />
-                      <Label htmlFor="mobile-theme-sunset" className="text-white">
-                        Sunset
-                      </Label>
-                    </div>
-                    <div className="flex items-center space-x-2 bg-sky-700/50 p-3 rounded-lg">
-                      <RadioGroupItem value="stormy" id="mobile-theme-stormy" />
-                      <Label htmlFor="mobile-theme-stormy" className="text-white">
-                        Stormy
-                      </Label>
-                    </div>
-                    <div className="flex items-center space-x-2 bg-sky-700/50 p-3 rounded-lg">
-                      <RadioGroupItem value="volcanic" id="mobile-theme-volcanic" />
-                      <Label htmlFor="mobile-theme-volcanic" className="text-white">
-                        Volcanic
-                      </Label>
-                    </div>
-                  </RadioGroup>
-                </div>
+                <ThemePicker isOpen={isOpen} current={currentTheme} onChoose={onSetTheme} />
 
                 {/* Audio Settings */}
                 <div>
