@@ -51,10 +51,9 @@ doc, and its "PR workflow" section says how a pull request merges today.
   guard); 8 test-wrong fixes (verified test-vs-code for each).
 - **Tailwind v3→v4** migrated + visually verified on wordisles.com (#27, in batch).
 - **CI gate:** `ci.yml` **`verify`** job (tsc + test + lint) on PR + push-to-main (#37).
-- **Branch protection:** required = `["verify", "Analyze (javascript-typescript)",
-  "Vercel", "Semgrep arch-invariants"]` — the 4 that report on **every** PR including
-  Dependabot (Analyze verified to run on dependabot via PR #33; Semgrep added in
-  #52/PR-B). `enforce_admins: false` (admin escape hatch); `strict: true`. OSV /
+- **Branch protection:** the seven required checks are listed in `CLAUDE.md`, "PR workflow"
+  (read again on 2026-12-25).
+  `enforce_admins: false` (admin escape hatch); `strict: false`, so a branch behind `main` may merge. OSV /
   dependency-review run **advisory** (not required — they skip dependabot / are
   non-blocking, so requiring them would lock dependabot PRs).
 - **Constants:** `lib/constants.ts` — 16 named/typed/grouped constants; magic numbers
