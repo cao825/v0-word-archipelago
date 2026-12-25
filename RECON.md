@@ -122,8 +122,8 @@ ruled-out list in [`plan.md`](./plan.md) → "AUTO-MERGE SAGA").
    merge, not just a hand-grep. The former `Math.random` determinism leak in
    `lib/utils/islandGenerator.ts` (`assignMultipliers`) is now hour-seeded (#48);
    re-introducing it triggers the advisory (non-gating) Semgrep WARNING.
-3. **The `js-yaml@3` alert** root-causes (INFERRED via `pnpm why`) to an unused
-   `react-spring` → metro native chain — trimming it is a runtime-dep decision.
+3. **The `js-yaml@3` alert** was INFERRED (via `pnpm why`) to come from the unused
+   `react-spring` → metro native chain. The last react-spring package left on 2026-12-25.
 4. **`pr-pipeline.sh` enrollment** is out-of-repo (a `craigoley`-owned Scripts file);
    flagged, not actioned.
 5. This recon ran tsc/test/lint/build under pnpm 10.34.4; this PR is **docs-only**

@@ -21,8 +21,6 @@
     "@radix-ui/react-radio-group": "latest",
     "@radix-ui/react-switch": "latest",
     "@radix-ui/react-tabs": "latest",
-    "@radix-ui/react-toast": "latest",
-    "@react-spring/web": "^10.1.2",
     "@reduxjs/toolkit": "latest",
     "@upstash/ratelimit": "^2.2.4",
     "@upstash/redis": "^1.41.1",
