@@ -11,7 +11,7 @@ const boardOf = (seed: number): Island[] => {
 }
 
 /** Draws a board and tells what was drawn on the layer that holds the islands. */
-function paint(islands: Island[], selectedIslands: string[]) {
+function paint(islands: Island[], selectedIslands: string[], refusedIsland: string | null = null) {
   const getContext = vi.mocked(HTMLCanvasElement.prototype.getContext)
   const painter = BoardPainter.create(document.createElement("canvas"))!
   // The second canvas is the layer
@@ -23,7 +23,7 @@ function paint(islands: Island[], selectedIslands: string[]) {
     islands,
     selectedIslands,
     nextIslands: new Set(nextPicks(islands, selectedIslands)),
-    refusedIsland: null,
+    refusedIsland,
     palette: BOARD_PALETTES.tropical,
   })
   return { land, lines }
@@ -42,7 +42,7 @@ it("an island keeps its coast when its letter appears or it moves", () => {
   }
 })
 
-it("no island has a halo, and only islands that matter now have a line around them", () => {
+it("no island has a halo, and only a picked, a possible next or a refused island has a line around it", () => {
   const islands = boardOf(7)
   const linesIn = (lines: string[], color: string) => lines.filter((line) => line === color).length
 
@@ -51,9 +51,18 @@ it("no island has a halo, and only islands that matter now have a line around th
   expect(atRest.land.shadowBlur ?? 0).toBe(0)
   expect(linesIn(atRest.lines, "#fcd34d")).toBe(0)
   expect(linesIn(atRest.lines, "rgba(255, 255, 255, 0.95)")).toBe(0)
+  expect(linesIn(atRest.lines, "#ef4444")).toBe(0)
 
   const picked = paint(islands, [islands[0].id])
   expect(picked.land.createRadialGradient).not.toHaveBeenCalled()
   expect(linesIn(picked.lines, "#fcd34d")).toBe(1)
   expect(linesIn(picked.lines, "rgba(255, 255, 255, 0.95)")).toBe(islands[0].connections.length)
+  expect(linesIn(picked.lines, "#ef4444")).toBe(0)
+
+  const unlinked = islands.find(({ id }) => id !== islands[0].id && !islands[0].connections.includes(id))!
+  const refused = paint(islands, [islands[0].id], unlinked.id)
+  expect(refused.land.createRadialGradient).not.toHaveBeenCalled()
+  expect(linesIn(refused.lines, "#ef4444")).toBe(1)
+  expect(linesIn(refused.lines, "#fcd34d")).toBe(1)
+  expect(linesIn(refused.lines, "rgba(255, 255, 255, 0.95)")).toBe(islands[0].connections.length)
 })
