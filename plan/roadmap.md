@@ -49,8 +49,9 @@ A task that changes the board keeps to this, and its pictures are looked at on a
 - **The basic look is the default.** Green islands with uneven shores, a rim of sand and small palms, on a calm sea with
   long waves (`components/island-art.ts`). Every island of a board has a coast of its own.
 - **No glow in the basic look.** No halo, blur or soft light around an island. Shapes are flat, with clear edges.
-- **A mark means something.** Only an island that is picked, can come next or was refused has a line around it. The rings
-  of a scored word are thin and short, and the letters stay readable under them.
+- **A mark means something.** Only an island that is picked, can come next or was refused has a line around it. A theme
+  colours its shores as land, inside the coast, and never as a line.
+  The rings of a scored word are thin and short, and the letters stay readable under them.
 - **The letter comes first.** It is the clearest thing on its island, and nothing covers it.
 - **Other looks are themes.** `lib/services/themes.ts` lists them, with the rounds that unlock each one, and
   `components/board-themes.ts` says how each looks. Landmark islands, neon, and seasons and holidays are themes to unlock,

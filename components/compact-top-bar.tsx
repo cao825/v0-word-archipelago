@@ -109,6 +109,8 @@ export default function CompactTopBar({
     switch (theme) {
       case "tropical":
       case "landmarks":
+      case "festive":
+      case "spring":
         return {
           bg: "from-teal-500/10 to-emerald-500/10",
           progress: "bg-gradient-to-r from-teal-400 to-emerald-400",
@@ -118,6 +120,7 @@ export default function CompactTopBar({
           badge: "bg-teal-400/30 text-teal-50",
         }
       case "sunset":
+      case "autumn":
         return {
           bg: "from-amber-500/10 to-orange-500/10",
           progress: "bg-gradient-to-r from-amber-400 to-orange-400",
@@ -127,6 +130,7 @@ export default function CompactTopBar({
           badge: "bg-amber-400/30 text-amber-50",
         }
       case "stormy":
+      case "winter":
         return {
           bg: "from-slate-600/10 to-slate-700/10",
           progress: "bg-gradient-to-r from-slate-400 to-slate-500",
@@ -143,6 +147,16 @@ export default function CompactTopBar({
           button: "bg-red-500/20 hover:bg-red-500/30",
           highlight: "bg-orange-500/20",
           badge: "bg-red-400/30 text-red-50",
+        }
+      case "neon":
+      case "spooky":
+        return {
+          bg: "from-fuchsia-500/10 to-violet-500/10",
+          progress: "bg-gradient-to-r from-fuchsia-400 to-violet-400",
+          accent: "text-fuchsia-300",
+          button: "bg-fuchsia-500/20 hover:bg-fuchsia-500/30",
+          highlight: "bg-violet-500/20",
+          badge: "bg-fuchsia-400/30 text-fuchsia-50",
         }
       default:
         return {

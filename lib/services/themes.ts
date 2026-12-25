@@ -7,7 +7,19 @@ import type { ScoreRecord } from "./scoreRecord"
  * The looks of the game, and the rounds that unlock them. A theme changes only the look. Pure:
  * storage lives in lib/utils/themeStorage.ts.
  */
-export type GameTheme = "tropical" | "sunset" | "stormy" | "volcanic" | "landmarks"
+export type GameTheme =
+  | "tropical"
+  | "sunset"
+  | "stormy"
+  | "volcanic"
+  | "landmarks"
+  | "neon"
+  | "festive"
+  | "winter"
+  | "spring"
+  | "summer"
+  | "autumn"
+  | "spooky"
 
 export interface ThemeInfo {
   id: GameTheme
@@ -23,7 +35,17 @@ export const THEMES: readonly ThemeInfo[] = [
   { id: "stormy", name: "Stormy", rounds: 0 },
   { id: "volcanic", name: "Volcanic", rounds: 0 },
   { id: "landmarks", name: "Landmarks", rounds: 3 },
+  { id: "neon", name: "Neon", rounds: 7 },
+  { id: "festive", name: "Festive", rounds: 10 },
+  { id: "winter", name: "Winter", rounds: 14 },
+  { id: "spring", name: "Spring", rounds: 18 },
+  { id: "summer", name: "Summer", rounds: 22 },
+  { id: "autumn", name: "Autumn", rounds: 26 },
+  { id: "spooky", name: "Spooky", rounds: 30 },
 ]
+
+/** The first version saved a number of rounds instead of names, and had one theme to unlock. */
+export const toldByFirstVersion = (toldRounds: number): GameTheme[] => (toldRounds >= 3 ? ["landmarks"] : [])
 
 export const DEFAULT_THEME: GameTheme = THEMES[0].id
 
@@ -31,8 +53,8 @@ export const DEFAULT_THEME: GameTheme = THEMES[0].id
 export interface ThemeProgress {
   /** Rounds with a score. */
   rounds: number
-  /** Up to which number of rounds the player was told what they unlocked. */
-  toldRounds: number
+  /** The unlocked themes that the player was told about. By name, so that a theme added later is news too. */
+  told: GameTheme[]
   /** The puzzles counted last, so that results opened again do not count twice. */
   counted: string[]
 }
@@ -80,7 +102,7 @@ export function earlierProgress(
       Math.max(daily.streak + daysOutsideStreak, daily.longestStreak, atLeastOne(record.past)) +
       Math.max(counted.filter(isHour).length, atLeastOne(record.hourly)) +
       atLeastOne(record.random),
-    toldRounds: 0,
+    told: [],
     counted: toRemember(counted),
   }
 }
@@ -93,10 +115,10 @@ export function countRound(progress: ThemeProgress, puzzleId: string): ThemeProg
 
 /** The themes that the player has unlocked and was not told about yet. */
 export const unlockedNews = (progress: ThemeProgress): ThemeInfo[] =>
-  THEMES.filter((theme) => theme.rounds > progress.toldRounds && isUnlocked(theme, progress))
+  THEMES.filter((theme) => theme.rounds > 0 && isUnlocked(theme, progress) && !progress.told.includes(theme.id))
 
-/** The player was told what this many rounds unlocked. */
-export const tellNews = (progress: ThemeProgress, rounds: number): ThemeProgress => ({
+/** The player was told about these themes. */
+export const tellNews = (progress: ThemeProgress, themes: ThemeInfo[]): ThemeProgress => ({
   ...progress,
-  toldRounds: Math.max(progress.toldRounds, rounds),
+  told: [...new Set([...progress.told, ...themes.map(({ id }) => id)])],
 })

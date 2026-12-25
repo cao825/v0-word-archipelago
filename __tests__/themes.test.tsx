@@ -16,7 +16,7 @@ import { click, findButton, mount, pageText, unmountAll } from "./mount"
 beforeEach(() => window.localStorage.clear())
 afterEach(unmountAll)
 
-const NOTHING: ThemeProgress = { rounds: 0, toldRounds: 0, counted: [] }
+const NOTHING: ThemeProgress = { rounds: 0, told: [], counted: [] }
 const locked = THEMES.filter(({ rounds }) => rounds > 0)
 const first = [...locked].sort((a, b) => a.rounds - b.rounds)[0]
 
@@ -59,6 +59,14 @@ it("the basic look is the default, and every theme that was free stays free", ()
   expect(Object.keys(BOARD_THEMES).sort()).toEqual(THEMES.map(({ id }) => id).sort())
 })
 
+it("neon, every season and two holidays unlock one after the other, and the last by round 30", () => {
+  expect(locked.map(({ id }) => id)).toEqual(["landmarks", "neon", "festive", "winter", "spring", "summer", "autumn", "spooky"])
+  const steps = locked.map(({ rounds }, index) => rounds - (locked[index - 1]?.rounds ?? 0))
+  // Never a long wait for the next one
+  expect(steps.every((step) => step >= 1 && step <= 4)).toBe(true)
+  expect(locked.at(-1)!.rounds).toBe(30)
+})
+
 it("a round counts once towards the themes, also when its results are opened again", () => {
   const once = countRound(NOTHING, "random-1")
   expect(once.rounds).toBe(1)
@@ -73,13 +81,13 @@ it("a round counts once towards the themes, also when its results are opened aga
 })
 
 it("a theme unlocks at its number of rounds, and the player hears it once", () => {
-  const before = { ...NOTHING, rounds: first.rounds - 1, toldRounds: first.rounds - 1 }
+  const before = { ...NOTHING, rounds: first.rounds - 1 }
   expect(nextTheme(before)?.id).toBe(first.id)
   expect(unlockedNews(before)).toEqual([])
 
   const reached = countRound(before, "random-1")
   expect(unlockedNews(reached).map(({ id }) => id)).toEqual([first.id])
-  expect(unlockedNews(countRound(tellNews(reached, reached.rounds), "random-2"))).toEqual([])
+  expect(unlockedNews(countRound(tellNews(reached, unlockedNews(reached)), "random-2"))).toEqual([])
 
   // Two daily puzzles in a row are two rounds, also when one was opened again as a past day
   const daily = { ...NO_DAILY_STATS, lastPlayed: "2026-12-24", streak: 2, longestStreak: 2 }
@@ -152,13 +160,30 @@ it("news that waits behind the leaderboard question is told when the results are
   // The player closes the page at the question: the round counts, but nobody saw the news
   await showResults(hourly, 40, makeStore(), "hourly")
   unmountAll()
-  expect(loadThemeProgress()).toMatchObject({ rounds: first.rounds, toldRounds: 0 })
+  expect(loadThemeProgress()).toMatchObject({ rounds: first.rounds, told: [] })
 
   const store = makeStore()
   store.dispatch(restoreRound({ ...round(hourly, "hourly", 40), foundWords: ["cat"] }))
   await showResults(hourly, 40, store, "hourly")
   expect(pageText()).toContain(news)
-  expect(loadThemeProgress().toldRounds).toBe(first.rounds)
+  expect(loadThemeProgress().told).toEqual([first.id])
+})
+
+it("a theme added later is news for a player who has enough rounds already", async () => {
+  // Saved by the first version, which had no list of themes and has told about Landmarks, the only one then
+  window.localStorage.setItem("wordArchipelago_themeProgress", '{"rounds":11,"toldRounds":11,"counted":["random-1"]}')
+  await showResults("random-2")
+  expect(pageText()).toContain("New theme unlocked: Festive")
+  expect(pageText()).toContain("Also unlocked: Neon.")
+  expect(loadThemeProgress()).toMatchObject({ rounds: 12, told: ["landmarks", "neon", "festive"] })
+  unmountAll()
+
+  await showResults("random-3")
+  expect(pageText()).not.toContain("unlocked:")
+
+  // The player closed the first version before its news was on screen
+  window.localStorage.setItem("wordArchipelago_themeProgress", '{"rounds":3,"toldRounds":0,"counted":["random-1"]}')
+  expect(unlockedNews(loadThemeProgress()).map(({ id }) => id)).toEqual(["landmarks"])
 })
 
 it("the picker shows locked themes with what they take, and only unlocked ones can be chosen", async () => {

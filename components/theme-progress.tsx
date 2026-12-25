@@ -39,7 +39,7 @@ export default function ThemeProgress({ puzzleId, roundKey, isOnScreen }: ThemeP
       saved = saveThemeRound(puzzleId)
       countedRounds.set(roundKey, saved)
     }
-    if (isOnScreen) saveThemeNewsSeen(saved.progress.rounds)
+    if (isOnScreen) saveThemeNewsSeen(saved.unlocked)
     // eslint-disable-next-line react-hooks/set-state-in-effect -- The result comes from the save itself, which must run once the results are really on screen, not during render.
     setCounted(saved)
   }, [puzzleId, roundKey, isOnScreen])
@@ -47,26 +47,31 @@ export default function ThemeProgress({ puzzleId, roundKey, isOnScreen }: ThemeP
   if (!counted) return null
 
   const next = nextTheme(counted.progress)
+  // One round can unlock several themes for a player from before. The newest gets the button.
+  const newest = counted.unlocked.at(-1)
+  const others = counted.unlocked.slice(0, -1)
   return (
     <>
-      {counted.unlocked.map((theme) => (
-        <div
-          key={theme.id}
-          className="mb-5 flex items-center gap-3 rounded-lg border border-amber-400/60 bg-slate-800 p-3 text-left"
-        >
-          <ThemePreview theme={theme.id} />
+      {newest && (
+        <div className="mb-5 flex items-center gap-3 rounded-lg border border-amber-400/60 bg-slate-800 p-3 text-left">
+          <ThemePreview theme={newest.id} />
           <p className="flex-1 text-sm text-white">
-            New theme unlocked: <span className="font-bold text-amber-300">{theme.name}</span>
+            New theme unlocked: <span className="font-bold text-amber-300">{newest.name}</span>
+            {others.length > 0 && (
+              <span className="mt-1 block text-xs text-slate-200">
+                Also unlocked: {others.map(({ name }) => name).join(", ")}. Choose them in the settings.
+              </span>
+            )}
           </p>
           <button
-            onClick={() => chooseTheme(theme.id)}
-            disabled={current === theme.id}
+            onClick={() => chooseTheme(newest.id)}
+            disabled={current === newest.id}
             className="min-h-11 rounded-md bg-amber-400 px-4 py-2 text-sm font-bold text-slate-900 hover:bg-amber-300 disabled:bg-slate-700 disabled:text-slate-200"
           >
-            {current === theme.id ? "In use" : "Use it"}
+            {current === newest.id ? "In use" : "Use it"}
           </button>
         </div>
-      ))}
+      )}
       {next && (
         <p className="mb-5 text-center text-xs text-slate-200">
           {roundsLeft(next, counted.progress.rounds)} to unlock the {next.name} theme
