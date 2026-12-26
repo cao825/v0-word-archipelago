@@ -51,8 +51,9 @@ it("WORDISLES-T33 an hourly round below the best shows the best hourly score so 
   await vi.waitFor(() => expect(findButton("Submit Score")).toBeDefined(), { timeout: 5_000 })
   await click("Skip")
 
-  await vi.waitFor(() => expect(pageText()).toContain("Game Over"))
-  expect(pageText()).toContain("Your best hourly score: 900")
+  // The line comes from an effect, which can run just after the results appear.
+  await vi.waitFor(() => expect(pageText()).toContain("Your best hourly score: 900"))
+  expect(pageText()).toContain("Game Over")
   expect(pageText()).not.toContain("New best")
   expect(loadScoreRecord()).toEqual({ hourly: 900, past: 0, random: 0 })
 })
