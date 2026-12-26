@@ -80,6 +80,15 @@ it("WORDISLES-T41 a word through a marked island shows the mark beside its point
 })
 
 it("WORDISLES-T41 a word through no marked island shows no mark", async () => {
+  // Control: the same word through a marked island does show the mark, so the absence below is the
+  // mark being withheld, not the mark never being drawn
+  const marked = await mountRound("CARES", { 1: 2 })
+  await marked.score(4)
+  expect(wordLine().textContent).toContain("2×")
+  unmountAll()
+  localStorage.clear()
+  sessionStorage.clear()
+
   const { store, score } = await mountRound("CARES")
   await score(4)
 
