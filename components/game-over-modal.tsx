@@ -199,7 +199,7 @@ export default function GameOverModal({
               />
             </div>
           ) : (
-            <div className="p-5 text-center">
+            <div className="px-5 pt-5 text-center">
               <div className="mb-4">
                 <h2 className="text-2xl font-bold text-white">Game Over</h2>
                 {!isClockMode(puzzleMode) ? (
@@ -290,7 +290,10 @@ export default function GameOverModal({
 
               <MissedWords foundWords={foundWords} />
 
-              <div className="flex flex-col gap-4 mt-6">
+              <div
+                data-testid="results-actions"
+                className="sticky bottom-0 z-10 mt-6 flex flex-col gap-4 border-t border-slate-700 bg-slate-900 pt-4 pb-5"
+              >
                 <button
                   onClick={mainAction.onClick}
                   className="w-full py-3 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-md transition-colors duration-200 flex items-center justify-center"
