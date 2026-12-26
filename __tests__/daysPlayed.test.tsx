@@ -4,8 +4,11 @@ import { Provider } from "react-redux"
 import GameBoard from "../components/game-board"
 import GameOverModal from "../components/game-over-modal"
 import { dayOfRound, lastSevenDays } from "../lib/services/daysPlayed"
+import { MAX_STREAK_DAYS } from "../lib/constants"
+import { NO_DAILY_STATS } from "../lib/services/dailyStats"
 import type { SavedRound } from "../lib/services/savedRound"
 import gameReducer, { restoreRound, tickTimer } from "../lib/slices/gameSlice"
+import { loadDailyStats } from "../lib/utils/dailyStatsStorage"
 import { loadDaysPlayed } from "../lib/utils/daysPlayedStorage"
 import { currentPuzzleId, type PuzzleMode } from "../lib/utils/puzzleClock"
 import { saveRound } from "../lib/utils/roundStorage"
@@ -232,4 +235,25 @@ it("WORDISLES-T34 a round counts for the day it was played", () => {
   expect(dayOfRound("past", "2026-12-01", Date.UTC(2026, 11, 23, 8), today)).toBe("2026-12-23")
   expect(dayOfRound("past", "2026-12-01", null, today)).toBe(today)
   expect(dayOfRound("random", "random-1", null, today)).toBe(today)
+})
+
+const saveStreak = (lastPlayed: string, streak: number) =>
+  window.localStorage.setItem(DAILY_KEY, JSON.stringify({ lastPlayed, streak, longestStreak: 1, bestScore: 5 }))
+
+it("a saved streak that ends on an impossible date does not stop the page from opening", async () => {
+  saveStreak("2026-99-99", 1)
+
+  await openPage()
+
+  expect(findButton("Daily")).toBeTruthy()
+  expect(loadDaysPlayed()).toEqual([])
+})
+
+it("a saved streak too long to be real counts as damaged, and the longest one allowed is kept", () => {
+  saveStreak("2026-12-24", MAX_STREAK_DAYS + 1)
+  expect(loadDailyStats()).toEqual(NO_DAILY_STATS)
+  expect(loadDaysPlayed()).toEqual([])
+
+  saveStreak("2026-12-24", MAX_STREAK_DAYS)
+  expect(loadDaysPlayed()).toHaveLength(MAX_STREAK_DAYS)
 })
