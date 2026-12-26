@@ -72,6 +72,8 @@ export interface GameState {
   pointsAnimation: {
     points: number
     isVisible: boolean
+    /** The biggest island mark the scored word went through. */
+    multiplier?: number
   }
   showWordDefinition: boolean
   wordDefinition: string
@@ -330,6 +332,7 @@ export const gameSlice = createSlice({
         state.pointsAnimation = {
           points: wordScore,
           isVisible: true,
+          multiplier: highestMultiplier,
         }
 
         // Check if any objectives were completed

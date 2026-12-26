@@ -148,12 +148,12 @@ export default function GameBoard() {
       if (comboCount >= COMBO_BONUS_THRESHOLD) notes.push(`${comboCount}x combo!`)
       if (foundWords.length === 1) notes.push("First word!")
       // Reacts to the `successfulSubmission` Redux flag, gated on the found words having grown by one: once per scored word
-      setNews({ word: word.toUpperCase(), points, notes: notes.slice(0, 2) })
+      setNews({ word: word.toUpperCase(), points, multiplier: pointsAnimation.multiplier ?? 1, notes: notes.slice(0, 2) })
       lastScoreRef.current = score
     }
     prevFoundCountRef.current = foundWords.length
     prevCompletedObjectivesCountRef.current = completedObjectivesCount
-  }, [successfulSubmission, foundWords, score, pointsAnimation.points, completedObjectivesCount, objectives.length, comboCount])
+  }, [successfulSubmission, foundWords, score, pointsAnimation.points, pointsAnimation.multiplier, completedObjectivesCount, objectives.length, comboCount])
 
   // Handle invalid submission feedback
   useEffect(() => {
