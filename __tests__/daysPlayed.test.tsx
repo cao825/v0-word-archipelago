@@ -113,8 +113,9 @@ it("WORDISLES-T34 a second round on the same day does not count the day twice", 
   await vi.waitFor(() => expect(findButton("Submit Score")).toBeDefined(), { timeout: 5_000 })
   await click("Skip")
 
-  await vi.waitFor(() => expect(pageText()).toContain("Game Over"))
-  expect(pageText()).toContain("Played on 1 day")
+  // The line comes from an effect, which can run just after the results appear.
+  await vi.waitFor(() => expect(pageText()).toContain("Played on 1 day"))
+  expect(pageText()).toContain("Game Over")
   expect(pageText()).not.toContain("Played on 1 days")
   expect(loadDaysPlayed()).toEqual(["2026-12-25"])
 })

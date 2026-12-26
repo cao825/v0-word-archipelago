@@ -52,8 +52,9 @@ it("WORDISLES-T31 a round with a longer word than any before says it is a new lo
   await vi.waitFor(() => expect(findButton("Submit Score")).toBeDefined(), { timeout: 5_000 })
   await click("Skip")
 
-  await vi.waitFor(() => expect(pageText()).toContain("Game Over"))
-  expect(pageText()).toContain("New longest word!")
+  // The line comes from an effect, which can run just after the results appear.
+  await vi.waitFor(() => expect(pageText()).toContain("New longest word!"))
+  expect(pageText()).toContain("Game Over")
   expect(pageText()).toContain("ISLANDS beats your CAT")
   expect(pageText()).not.toContain("Your longest word so far")
   expect(loadWordRecord()).toEqual({ longestWord: "islands" })
