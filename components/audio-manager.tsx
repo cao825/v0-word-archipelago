@@ -51,6 +51,29 @@ const NOTE_GAP = 0.1
 /** A tick that a hand feels and an ear does not. Phones that can't do it ignore it. */
 const PICK_BUZZ_MS = 8
 
+/** Where the device keeps the player's sound choice: "on" or "off". */
+export const SOUND_KEY = "wordArchipelago_sound"
+
+/** The saved sound choice, or null when there is none, it is damaged, or storage can't be read. */
+export function loadSoundChoice(): "on" | "off" | null {
+  if (typeof window === "undefined") return null
+  try {
+    const saved = window.localStorage.getItem(SOUND_KEY)
+    return saved === "on" || saved === "off" ? saved : null
+  } catch {
+    return null
+  }
+}
+
+/** Keep the player's sound choice on this device. A failed write changes nothing else. */
+export function saveSoundChoice(on: boolean): void {
+  try {
+    window.localStorage.setItem(SOUND_KEY, on ? "on" : "off")
+  } catch (error) {
+    console.error("Could not save the sound choice:", error)
+  }
+}
+
 // Create a Web Audio API based sound generator
 const createWebAudioSound = (type: "success" | "error" | "objective" | "select" | "combo" | "tick" | "roundEnd" | "ambient"): AudioPlayer => {
   // Only create AudioContext when needed to avoid autoplay restrictions
@@ -266,6 +289,9 @@ export default function AudioManager() {
 
   // Initialize audio on first user interaction
   useEffect(() => {
+    // A player who turned sound off stays silent until they turn it on again
+    if (loadSoundChoice() === "off") return
+
     const handleFirstInteraction = () => {
       setAudioEnabled(true)
       document.removeEventListener("click", handleFirstInteraction)
@@ -421,6 +447,7 @@ export default function AudioManager() {
       window.gameAudio = {
         toggleAudio: (enabled: boolean) => {
           setAudioEnabled(enabled)
+          saveSoundChoice(enabled)
         },
         toggleAmbient: (enabled: boolean) => {
           setAmbientEnabled(enabled)
