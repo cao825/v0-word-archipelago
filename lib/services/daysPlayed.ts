@@ -8,7 +8,9 @@ import type { PuzzleMode } from "../utils/puzzleClock"
  */
 const DAY_MS = 24 * 60 * 60 * 1000
 
-export const isDayId = (value: unknown): value is string => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)
+/** Whether this is the id of a real day. "2026-99-99" has the right shape, but no date can be made from it. */
+export const isDayId = (value: unknown): value is string =>
+  typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value))
 
 const dayBefore = (day: string, count: number): string => new Date(Date.parse(day) - count * DAY_MS).toISOString().slice(0, 10)
 

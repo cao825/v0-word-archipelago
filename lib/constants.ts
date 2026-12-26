@@ -28,6 +28,10 @@ export const BONUS_WORD_MIN_LENGTH = 6
 /** How many of the board's longest words the results screen lists. */
 export const LONGEST_BOARD_WORDS_SHOWN = 5
 
+// --- Daily streak ---
+/** The longest daily streak read from a device (10 years). A longer one is a damaged record. */
+export const MAX_STREAK_DAYS = 3650
+
 // --- Past days ---
 /** How many earlier daily puzzles a player can open. Results older than this are dropped. */
 export const PAST_DAYS_SHOWN = 30

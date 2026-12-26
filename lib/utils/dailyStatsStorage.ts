@@ -1,10 +1,15 @@
+import { MAX_STREAK_DAYS } from "../constants"
 import { NO_DAILY_STATS, recordDailyResult, type DailyStats } from "../services/dailyStats"
+import { isDayId } from "../services/daysPlayed"
 
 const DAILY_STATS_KEY = "wordArchipelago_daily"
 
 const isCount = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 0
 
-/** Read the stats saved on this device. Anything missing or damaged counts as none. */
+/**
+ * Read the stats saved on this device. Anything missing or damaged counts as none. That includes a
+ * day that is not a date and a streak too long to be real: the days played are counted back from both.
+ */
 export function loadDailyStats(): DailyStats {
   if (typeof window === "undefined") return NO_DAILY_STATS
 
@@ -12,8 +17,9 @@ export function loadDailyStats(): DailyStats {
     const saved = JSON.parse(localStorage.getItem(DAILY_STATS_KEY) ?? "null")
     const valid =
       saved &&
-      /^\d{4}-\d{2}-\d{2}$/.test(saved.lastPlayed) &&
+      isDayId(saved.lastPlayed) &&
       isCount(saved.streak) &&
+      saved.streak <= MAX_STREAK_DAYS &&
       isCount(saved.longestStreak) &&
       isCount(saved.bestScore)
     return valid ? saved : NO_DAILY_STATS
