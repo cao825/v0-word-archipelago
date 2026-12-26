@@ -7,6 +7,8 @@ import { MIN_WORD_LENGTH } from "@/lib/constants"
 export interface RoundNews {
   word: string
   points: number
+  /** The island mark the word went through (2 or 3); 1 or absent when none. */
+  multiplier?: number
   /** Short pills beside the word: a goal reached, a long word, a combo. */
   notes: string[]
 }
@@ -84,6 +86,15 @@ export default function LiveWordDisplay({
         >
           <span className="font-mono text-xl font-bold text-white">{news.word}</span>
           <span className="font-bold text-emerald-300">+{news.points}</span>
+          {news.multiplier !== undefined && news.multiplier > 1 && (
+            // The same mark the island wears; the board's live region already says the rest to a screen reader
+            <span
+              aria-hidden="true"
+              className={`rounded-full px-2 py-0.5 text-xs font-bold text-white ${news.multiplier >= 3 ? "bg-red-700" : "bg-orange-700"}`}
+            >
+              {news.multiplier}×
+            </span>
+          )}
           {news.notes.map((note) => (
             <span key={note} className="rounded-full bg-amber-500/90 px-2 py-0.5 text-xs font-bold text-white">
               {note}

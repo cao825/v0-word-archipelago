@@ -154,6 +154,7 @@ export default function MobileSettingsSheet({ isOpen, onClose, currentTheme, onS
                     <li>Slide back to take a letter off</li>
                     <li>Or tap the islands one by one</li>
                     <li>Each letter must be joined to the one before it by a dotted line</li>
+                    <li>An island marked 2× or 3× multiplies the points of a word that uses it; a word counts only its biggest mark</li>
                     <li>Double-tap the last island to quickly submit a word</li>
                     <li>{KEYBOARD_HELP}</li>
                     <li>Complete objectives to earn bonus points</li>
