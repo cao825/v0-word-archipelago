@@ -1,0 +1,110 @@
+- id: WORDISLES-T41
+  title: "round: a word that went through a 2× or 3× island shows that mark beside its points, and How to Play says what the mark does"
+  repo: v0-word-archipelago
+  type: implement
+  status: queued
+  attempts: 0
+  origin: architect
+  verify: auto
+  priority: 1
+  risk: high # Rule 19 span: one change across the files that must agree (the reducer records the word's mark, the board hands it on, the word line shows it, How to Play explains it)
+  band_meaning: span
+  files:
+    - lib/slices/gameSlice.ts
+    - components/game-board.tsx
+    - components/live-word-display.tsx
+    - components/mobile-settings-sheet.tsx
+    - __tests__/islandMultiplierNews.test.tsx
+  design: |
+    Islands can carry a multiplier (Island.multiplier, 2 or 3), drawn as a red "2×"/"3×" badge by
+    components/board-painter.ts. submitWord in lib/slices/gameSlice.ts multiplies the word's base score by the HIGHEST
+    multiplier among its islands (they do not stack), then adds the combo bonus. Nothing tells the player this:
+    the news in the word line (components/live-word-display.tsx, RoundNews { word, points, notes }) shows "+N" and at
+    most two notes chosen in components/game-board.tsx (goal reached, all goals done, n-letter word, combo, first word),
+    none of them about the mark; the slice's state.message names the multiplier but is not shown for a scored word;
+    and How to Play (components/mobile-settings-sheet.tsx) lists the swipe, the link rule, the keys, objectives and
+    combos, but not the marks.
+    1. lib/slices/gameSlice.ts: GameState.pointsAnimation gains an optional `multiplier?: number`. In submitWord's
+       valid branch, pointsAnimation is set to { points: wordScore, isVisible: true, multiplier: highestMultiplier }.
+       Nothing else in the reducer changes: the score, the combo, the best word, the goals and every message stay.
+    2. components/live-word-display.tsx: RoundNews gains an optional `multiplier?: number`. When news.multiplier > 1,
+       a pill reading "{multiplier}×" (the same character the island badge draws, U+00D7) is rendered right after
+       "+{points}", before the notes, with aria-hidden="true" and the badge's colours (bg-orange-700 for 2, bg-red-700
+       for 3, as board-painter's "#c2410c" and "#b91c1c"), text-white, text-xs, font-bold, rounded-full. It is NOT one
+       of the at-most-two notes, so it shows even beside "Goal reached +50" and "First word!". The row keeps
+       "flex h-10 items-center justify-center gap-2", so the board does not move.
+    3. components/game-board.tsx: the effect that builds the news passes multiplier: pointsAnimation.multiplier ?? 1
+       in setNews (and lists pointsAnimation.multiplier among its dependencies). The notes, their order and their
+       cap of two stay as they are. The sr-only live region stays as it is.
+    4. components/mobile-settings-sheet.tsx: How to Play gains one <li>, after "Each letter must be joined to the one
+       before it by a dotted line": "An island marked 2× or 3× multiplies the points of a word that uses it; a word
+       counts only its biggest mark".
+    5. __tests__/islandMultiplierNews.test.tsx (Vitest) builds the store and board exactly as
+       __tests__/roundNews.test.tsx does (createLine, island-map mocked, preloadedState with gameActive true and
+       timeLeft 60, mount from __tests__/mount.ts, selectIsland and submitWord inside act), with an optional
+       multiplier on chosen islands of the line. Titles:
+       - "WORDISLES-T41 a word through a marked island shows the mark beside its points": on a CARES line whose "A" island has
+         multiplier 2, scoring "CARE" puts "2×" in the [data-testid=word-line] element, together with "+" followed by
+         store.getState().game.pointsAnimation.points; with multiplier 3 on that island the line shows "3×".
+       - "WORDISLES-T41 a word through no marked island shows no mark": the same word on a line with no multiplier
+         leaves the word line without "×".
+       - "WORDISLES-T41 the mark shows beside a reached goal and the first word": on a CARES line whose "A" island has
+         multiplier 2 and a goal { id: "startsWith-c", type: "startsWith", parameter: "c", ... } plus one unreached goal,
+         the round's first word "CARE" puts "Goal reached +50", "First word!" and "2×" all in the word line.
+       - "WORDISLES-T41 How to Play says what a marked island does": mount MobileSettingsSheet open, as
+         __tests__/howToPlayLinkRule.test.tsx does, and its text contains "multiplies the points of a word that uses it".
+    Do not change the scoring, COMBO_* or POINTS_PER_LETTER, components/board-painter.ts, components/island-map.tsx,
+    the island badges, lib/services/savedRound.ts or any saved data, the results screen or the leaderboard.
+    INVARIANT points-unchanged: a word through a marked island still scores exactly what it scores today, combo included.
+    INVARIANT notes-kept: a long word and a reached goal are still named beside the scored word.
+  acceptance:
+    - claim: "A word that went through a 2× or 3× island shows that mark beside its points in the word line."
+      proof: "unit test: WORDISLES-T41 a word through a marked island shows the mark beside its points"
+    - claim: "A word through no marked island shows no mark."
+      proof: "unit test: WORDISLES-T41 a word through no marked island shows no mark"
+    - claim: "The mark is not cut by the two-note cap, so the first word that reaches a goal still shows it."
+      proof: "unit test: WORDISLES-T41 the mark shows beside a reached goal and the first word"
+    - claim: "How to Play says what an island marked 2× or 3× does."
+      proof: "unit test: WORDISLES-T41 How to Play says what a marked island does"
+    - claim: "The reducer records the word's multiplier with its points."
+      proof: "grep: multiplier: highestMultiplier in lib/slices/gameSlice.ts"
+    - claim: "invariant:points-unchanged a word through a marked island still scores exactly what it scores today, combo included."
+      kind: guard
+      proof: "unit test: WORDISLES-T3 the total score does not change"
+    - claim: "invariant:notes-kept a long word and a reached goal are still named beside the scored word."
+      kind: guard
+      proof: "unit test: WORDISLES-T28 a long word and a reached goal are named beside the scored word"
+  rationale: |
+    note-3772f5b118269f1d (play of 2026-12-26 at commit aa5b2550b, folder play-17895104051/).
+    What I saw: computer-keyboard-only-2-the-board-at-the-start.jpg shows red "2×" badges on 7 of the 13 islands
+    (G, O, F, D, Z, A, R); computer-mouse-2 and phone-touch-2 show them on H, O, D, N and L. The start screen's text
+    (computer-keyboard-only-1-start-screen.jpg, phone-touch-1) explains the dotted lines, the 2 minutes, playing once
+    and the keys, and says nothing about the badges. In computer-keyboard-only-4-just-after-the-first-word-scored.jpg
+    the word ADO went through three islands marked 2× (A, D and O) and the line above the board reads
+    "ADO +60 Goal reached +50 First word!"; in computer-mouse-4 and phone-touch-4 the word ALL went through one 2×
+    island (the lower L) and reads "ALL +60 First word!". Neither line mentions the mark. report.json shows every
+    later word scoring 15 more than the one before ("dah" 120, "def" 135 ... "got" 450), with no line in the pictures
+    that says why.
+    What I conclude: a new player sees a red "2×" on half the islands and is never told what it does. Three marked
+    islands earn exactly what one does, and the news line is silent either way, so the player cannot learn that the
+    mark doubles the whole word or that marks do not add up; they have no reason to route a word through one. The
+    cause is in the code: submitWord applies only the highest multiplier (lib/slices/gameSlice.ts), its message
+    naming it is never shown for a scored word, the news notes in components/game-board.tsx have no multiplier note,
+    and How to Play (components/mobile-settings-sheet.tsx) does not list the marks.
+    Roadmap goal 3 (decided), "Learned in the first round", and goal 6, "Every moment feels like something".
+    Source: https://github.com/craigoley/v0-word-archipelago/blob/HEAD/plan/roadmap.md
+    Earlier looks: WORDISLES-T23 (start button) - the same moment is computer-keyboard-only-1-start-screen.jpg at
+      1280x800, and the orange Start button now shows at the bottom of the screen: fault gone. WORDISLES-T24 (finished
+      hour after a reload) - computer-keyboard-only-7-coming-back-after-a-reload.jpg reads "Hourly: done, 7045 points"
+      and "You have finished this hour's puzzle. Press Start to see your result": fault gone.
+    Settled by lookup: is this already filed or decided? -> no; no shard in plan/tasks.d/ (WORDISLES-T1 to T35,
+      W1-T19010) mentions the multiplier but WORDISLES-T3, which only counts it in the best word; plan/tasks.yaml is [].
+    Settled by lookup: how is a multiplier scored? -> the highest one among the word's islands times the base score,
+      then the combo bonus (submitWord, lib/slices/gameSlice.ts); this task keeps that and only shows it.
+    Settled by lookup: does this change scoring, saved progress or the leaderboard (owner, "Not now")? -> no;
+      pointsAnimation is not part of the saved round (lib/services/savedRound.ts), and no point value changes.
+    Settled by lookup: does it break "A mark means something" (How the board looks)? -> no; nothing on the board
+      changes, the pill sits in the word line above it.
+    Settled by lookup: are guards for the points and the notes in main? -> yes; "WORDISLES-T3 the total score does not
+      change" (__tests__/bestWord.test.ts, a 2× word scores 150) and "WORDISLES-T28 a long word and a reached goal are
+      named beside the scored word" (__tests__/roundNews.test.tsx).

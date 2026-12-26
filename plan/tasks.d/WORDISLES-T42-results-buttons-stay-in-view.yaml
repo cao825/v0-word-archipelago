@@ -1,0 +1,73 @@
+- id: WORDISLES-T42
+  title: "results: the Play, Share and Choose Another Puzzle buttons stay at the bottom of the results card while the rest scrolls"
+  repo: v0-word-archipelago
+  type: implement
+  status: queued
+  attempts: 0
+  origin: architect
+  verify: auto
+  priority: 2
+  risk: medium
+  files:
+    - components/game-over-modal.tsx
+    - __tests__/resultsActions.test.tsx
+  design: |
+    components/game-over-modal.tsx draws the results in a card (motion.div "... max-h-[calc(100dvh-2rem)]
+    overflow-y-auto") whose results branch is one div "p-5 text-center": the title and countdown, the trophy, the
+    score, the two stat cells, ScoreRecord/DailyResult, ThemeProgress, DaysPlayed, Game Highlights with WordRecord,
+    MissedWords ("Long words on this board", five rows), and last a "flex flex-col gap-4 mt-6" div with the main
+    action (Play Again / Play a Random Puzzle / Play Another Random Puzzle / Play Another Day), "Share Results" and
+    "Choose Another Puzzle". The records added by WORDISLES-T31, T33 and T34 made the card taller than a laptop
+    screen, so those buttons sit below the card's visible part until the player scrolls inside it.
+    1. In the results branch only, the "p-5 text-center" div becomes "px-5 pt-5 text-center", and the buttons' div
+       becomes the card's footer: data-testid="results-actions" and the classes "sticky bottom-0 z-10 mt-6 flex
+       flex-col gap-4 border-t border-slate-700 bg-slate-900 pt-4 pb-5", so it stays at the bottom of the scrolling
+       card, opaque, while the records and the long words scroll under it. When the card is not taller than the
+       screen it sits where the buttons sit today.
+    2. The three buttons keep their order, labels, classes and handlers. The score-submission and share branches, the
+       card's size, the modal's animations and its focus handling (useDialogFocus) do not change.
+    3. __tests__/resultsActions.test.tsx mounts <Provider store={store}><GameOverModal … /></Provider> as
+       __tests__/wordRecord.test.tsx does (helpers of __tests__/mount.ts), with puzzleMode "random" so no initials
+       are asked. Title "WORDISLES-T42 the results' buttons sit in a footer pinned to the bottom of the card": the
+       element [data-testid=results-actions] exists, its classList contains "sticky", "bottom-0" and "bg-slate-900",
+       it contains the buttons "Play Another Random Puzzle", "Share Results" and "Choose Another Puzzle", and it is
+       the last element child of its parent.
+    Do not change components/missed-words.tsx, components/word-record.tsx, components/score-record.tsx,
+    components/theme-progress.tsx, components/days-played.tsx, the score submission, the share screen or the scoring.
+    INVARIANT results-buttons-work: the results' main action on a random board still deals the next board.
+  acceptance:
+    - claim: "The results' buttons sit in a footer that stays at the bottom of the results card, opaque, while the rest scrolls."
+      proof: "unit test: WORDISLES-T42 the results' buttons sit in a footer pinned to the bottom of the card"
+    - claim: "The results card carries the pinned footer."
+      proof: "grep: data-testid=\"results-actions\" in components/game-over-modal.tsx"
+    - claim: "invariant:results-buttons-work the results' main action on a random board still deals the next board."
+      kind: guard
+      proof: "unit test: deal a new board each time, and keep nothing"
+  rationale: |
+    note-3772f5b118269f1d (play of 2026-12-26 at commit aa5b2550b, folder play-17895104051/).
+    What I saw: computer-keyboard-only-6-the-results.jpg and computer-mouse-6-the-results.jpg (1280x800) show the
+    results card from "Game Over" down to "Long words on this board"; the card runs to the bottom of the screen and is
+    cut through a row of that list (a second "TOWED" row in the first, "LADES" in the second, each half shown). No
+    "Play a Random Puzzle", "Share Results" or "Choose Another Puzzle" button is in the picture. In
+    phone-touch-6-the-results.jpg and phone-one-swipe-for-each-word-6 (390x844) "Play a Random Puzzle" and "Share
+    Results" show at the bottom, and "Choose Another Puzzle" is below the edge.
+    What I conclude: on a laptop, at the moment a player decides whether to play on, every way forward is hidden
+    inside a scrolling card, and the only hint is a list row cut in half. The cause is in
+    components/game-over-modal.tsx: the buttons are the last thing in one scrolling column (max-h-[calc(100dvh-2rem)]
+    overflow-y-auto) that grew with each record added to the results (ScoreRecord, ThemeProgress, DaysPlayed,
+    WordRecord, MissedWords). A 1280x800 window is a common laptop size, and a person gets no scroll-into-view, so this
+    is not a fault only a program meets (the same reasoning as WORDISLES-T23).
+    Roadmap: "Judge from the round as a player sees it: ... where would I stop?" (plan/roadmap.md, How far to go), and
+    goal 9's aim of a screen that works without scrolling.
+    Source: https://github.com/craigoley/v0-word-archipelago/blob/HEAD/plan/roadmap.md
+    Not a task: the faded "Game Highlights" block in every *-6-the-results.jpg is its fade-in caught mid-way (the
+    block and the stat cells animate from opacity 0 with delays 0.4 and 0.5 s in game-over-modal.tsx, and the stat
+    numbers, white in the code, are grey in the same pictures), which a player sees finish within a second.
+    Settled by lookup: is this already filed or decided? -> no; the shards that touch game-over-modal.tsx
+      (WORDISLES-T3, T8, T11, T21, T22, T31, T32, T33, T34, W1-T19010) add or change content, and none places the
+      buttons; plan/tasks.yaml is [].
+    Settled by lookup: does it change scoring, saved progress or the leaderboard (owner, "Not now")? -> no; only the
+      buttons' container classes change.
+    Settled by lookup: is a guard for the results' buttons in main? -> yes; "deal a new board each time, and keep
+      nothing" (__tests__/noReplay.test.tsx) presses "Play Another Random Puzzle" in the results, and "can't be played
+      again, and its score can be sent only once" presses "Choose Another Puzzle".
