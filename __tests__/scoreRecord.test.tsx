@@ -52,7 +52,7 @@ it("WORDISLES-T33 an hourly round below the best shows the best hourly score so 
   await click("Skip")
 
   await vi.waitFor(() => expect(pageText()).toContain("Game Over"))
-  expect(pageText()).toContain("Your best hourly score: 900")
+  await vi.waitFor(() => expect(pageText()).toContain("Your best hourly score: 900"))
   expect(pageText()).not.toContain("New best")
   expect(loadScoreRecord()).toEqual({ hourly: 900, past: 0, random: 0 })
 })
