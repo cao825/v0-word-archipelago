@@ -60,7 +60,8 @@
   acceptance:
     - claim: "A word that went through a 2× or 3× island shows that mark beside its points in the word line."
       proof: "unit test: WORDISLES-T41 a word through a marked island shows the mark beside its points"
-    - claim: "A word through no marked island shows no mark."
+    - claim: "invariant:unmarked-word a word through no marked island shows no mark."
+      kind: guard
       proof: "unit test: WORDISLES-T41 a word through no marked island shows no mark"
     - claim: "The mark is not cut by the two-note cap, so the first word that reaches a goal still shows it."
       proof: "unit test: WORDISLES-T41 the mark shows beside a reached goal and the first word"
