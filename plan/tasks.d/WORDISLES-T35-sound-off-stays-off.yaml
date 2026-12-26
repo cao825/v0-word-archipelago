@@ -1,0 +1,93 @@
+- id: WORDISLES-T35
+  title: "sound: a player who turns sound effects off still has them off on the next visit"
+  repo: v0-word-archipelago
+  type: implement
+  status: queued
+  attempts: 0
+  origin: architect
+  verify: auto
+  priority: 1
+  risk: medium
+  files:
+    - components/audio-manager.tsx
+    - __tests__/soundChoice.test.tsx
+  design: |
+    Today components/audio-manager.tsx starts every visit with useState(false) for sound effects, and an effect adds a
+    one-time document "click" listener that calls setAudioEnabled(true). The "Enable Sound Effects" switch in
+    components/mobile-settings-sheet.tsx calls window.gameAudio.toggleAudio(enabled), which only sets that state. Nothing
+    is saved, so a player who turned sound off hears it again after the first tap of the next visit (usually the
+    tap on Start). The ambient switch is off at the start of every visit, and that stays as it is.
+    1. components/audio-manager.tsx exports:
+       - export const SOUND_KEY = "wordArchipelago_sound", a NEW localStorage entry holding "on" or "off".
+       - export function loadSoundChoice(): "on" | "off" | null. Returns null on the server
+         (typeof window === "undefined"), when the key is missing, when its value is anything other than "on" or
+         "off", and when localStorage throws.
+       - export function saveSoundChoice(on: boolean): void. Writes "on" or "off"; a failed write is logged with
+         console.error and nothing else happens.
+    2. In the first-interaction effect, when loadSoundChoice() === "off", no click listener is added, so sound stays
+       off for the whole visit until the player turns it on. For "on" or null, the first click turns sound on as
+       today (a browser lets sound start only after a tap, so a saved "on" still waits for it).
+    3. window.gameAudio.toggleAudio(enabled) calls setAudioEnabled(enabled) and then saveSoundChoice(enabled). Nothing
+       else calls saveSoundChoice: the first-click unlock saves nothing, so a player who never chose stays at null.
+    4. The settings sheet needs no change. It reads window.gameAudio.isAudioEnabled() when it opens, so on a visit
+       after "off" its switch shows off.
+    5. __tests__/soundChoice.test.tsx (Vitest). Copy the StubAudioContext, the dictionary mock, mountRound,
+       runClockTo, pathOfLength and spellAndHear helpers from __tests__/roundSounds.test.tsx. Call
+       window.localStorage.clear() before each test, and call unmountAll() from __tests__/mount.ts to end a visit.
+       A "next visit" is unmountAll() followed by mountRound() again. Titles:
+       - "WORDISLES-T35 sound turned off stays off on the next visit": mount, click document.body, call
+         window.gameAudio.toggleAudio(false) inside act. The stored SOUND_KEY value is "off". Next visit: click
+         document.body. window.gameAudio.isAudioEnabled() is false, and after spelling a 3-letter word and running
+         the clock to 0 no oscillator was recorded.
+       - "WORDISLES-T35 sound turned back on plays on the next visit": with "off" stored, mount and call
+         toggleAudio(true). The stored value is "on". Next visit: click document.body, and a 3-letter word records
+         exactly scoredWordNotes(3).
+       - "WORDISLES-T35 an unknown saved sound value counts as no choice": with "maybe" stored, loadSoundChoice()
+         is null. After a click, a 3-letter word records scoredWordNotes(3).
+    Do not change components/mobile-settings-sheet.tsx, any sound itself (the notes, the tick, the round-end sound),
+    __tests__/roundSounds.test.tsx, the scoring, the saved games or any other stored entry. Send nothing to a server.
+    INVARIANT silent-until-enabled: no sound plays until the player turns sound on, as today.
+    INVARIANT first-tap-turns-sound-on: a player who never chose still gets sound from the first tap of a visit, as today.
+  acceptance:
+    - claim: "A player who turned sound effects off hears nothing on the next visit, even after tapping, and the switch shows off."
+      proof: "unit test: WORDISLES-T35 sound turned off stays off on the next visit"
+    - claim: "A player who turned sound effects back on hears them on the next visit after the first tap."
+      proof: "unit test: WORDISLES-T35 sound turned back on plays on the next visit"
+    - claim: "A damaged saved sound value is read as no choice."
+      proof: "unit test: WORDISLES-T35 an unknown saved sound value counts as no choice"
+    - claim: "The sound switch saves its choice on the device."
+      proof: "grep: saveSoundChoice( in components/audio-manager.tsx"
+    - claim: "invariant:silent-until-enabled no sound plays until the player turns sound on, as today."
+      kind: guard
+      proof: "unit test: WORDISLES-T26 no sound plays before the player turns sound on"
+    - claim: "invariant:first-tap-turns-sound-on a player who never chose still gets sound from the first tap of a visit, as today."
+      kind: guard
+      proof: "unit test: WORDISLES-T26 the end of a round plays its own sound once"
+  rationale: |
+    Roadmap goal 6, "Every moment feels like something" (decided): "Players who asked for less motion or no sound still
+    see everything that happened." Today the game does not keep the choice of a player who asked for no sound. The
+    switch works only until the page closes. On the next visit, the first tap (usually Start) turns sound back on.
+    The roadmap's player comes back each day, often in a quiet place. They would have to find the switch again in
+    every visit.
+    Source: https://github.com/craigoley/v0-word-archipelago/blob/HEAD/plan/roadmap.md
+    What the user notices: turn "Enable Sound Effects" off once, and the next day the game stays silent when Start is
+    pressed, with the switch still showing off. Turn it back on, and the next visit plays sound again after the first
+    tap. A player who never touched the switch sees no change.
+    Settled by lookup: is this already filed or decided? -> no. No shard in plan/tasks.d/ (WORDISLES-T1 to T34,
+      W1-T19010) saves the sound setting: WORDISLES-T26 only changed which sounds play and kept "silent until the first
+      click". plan/tasks.yaml is empty. Open PR #274 changes only a test about the longest-word line. This product
+      repo has no MASTER-PLAN.md, DECISIONS.md or LEARNINGS.md.
+    Settled by lookup: is the choice saved today? -> no. components/audio-manager.tsx holds it in useState(false),
+      and the first document click sets it true. window.gameAudio.toggleAudio only sets that state.
+      components/mobile-settings-sheet.tsx writes nothing, and no wordArchipelago_* key in lib/ holds a sound setting.
+    Settled by lookup: are goals 1 to 5 reached? -> yes. Each has merged work: daily, hourly and past days (T2, T21,
+      T22, T24); the word that scored most (T3); keyboard, how to play, the link rule, load size and screen-reader
+      clock warnings (T1, T10, T11, T15, T16, T20); missed words (T8); the share row (T9). Goal 6 has merged sounds
+      and looks (T26 to T30), but it has this gap left. Goals 7 to 9 are later (T25, T31, T33, W1-T19010, T32).
+    Settled by lookup: may a setting be saved on the device? -> yes. The roadmap saves the chosen theme on the device
+      only (wordArchipelago_theme, lib/utils/themeStorage.ts). A sound setting is a new entry beside the saved games,
+      not a change to saved progress under "Not now".
+    Settled by lookup: is the ambient sound in scope? -> no. It is off at the start of every visit today, so a player
+      who asked for no sound loses nothing there.
+    Settled by lookup: are the guards already in main? -> yes. "WORDISLES-T26 no sound plays before the player turns
+      sound on" and "WORDISLES-T26 the end of a round plays its own sound once" are in __tests__/roundSounds.test.tsx.
