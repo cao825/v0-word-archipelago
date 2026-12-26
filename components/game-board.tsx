@@ -26,6 +26,7 @@ import { isOver, type SavedRound } from "@/lib/services/savedRound"
 import { hideLetters } from "@/lib/services/hiddenBoard"
 import { claimRound } from "@/lib/utils/claimRound"
 import { loadRounds } from "@/lib/utils/roundStorage"
+import { keepEarlierDays } from "@/lib/utils/daysPlayedStorage"
 import { isDayInStreak } from "@/lib/services/dailyStats"
 import { loadDailyStats } from "@/lib/utils/dailyStatsStorage"
 import { createRandomPuzzleId, formatPuzzleDate } from "@/lib/utils/puzzleDate"
@@ -230,6 +231,9 @@ export default function GameBoard() {
     prevCompletedObjectivesCountRef.current = saved.completedObjectives.length
   }
 
+  // Before useSavedRound: it can save a daily left before its results, which restarts the streak,
+  // and a new round drops old hourly rounds. The days they hold are kept first.
+  useEffect(() => keepEarlierDays(), [])
   useSavedRound(handleOpenRound)
   useSavedTheme()
   const chooseTheme = useChooseTheme()
